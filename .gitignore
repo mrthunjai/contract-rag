@@ -1,0 +1,8 @@
+# The datasets are downloaded, never committed (see README.md).
+/data/
+
+__pycache__/
+*.pyc
+.venv/
+.env
+.DS_Store

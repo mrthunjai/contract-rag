@@ -1,0 +1,8 @@
+[project]
+name = "contract-search"
+version = "0.0.1"
+description = "Measured retrieval over public commercial contracts, with an MCP server."
+requires-python = ">=3.11"
+# Stage 1 uses the standard library only. Add each dependency when a stage needs
+# it, with a line in docs/log.md saying why.
+dependencies = []
