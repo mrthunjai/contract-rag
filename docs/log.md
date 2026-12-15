@@ -636,3 +636,55 @@ directly.
 
 **Not done:** the rehearsal (waiting for the reranker trial to finish, so the two
 do not compete for the graphics chip and distort the timings) and the test run.
+
+## 2026-12-15: three rerankers compared on the tuning contracts
+
+`.venv/bin/python -m contract_search.rerank_compare --reranker <name>`, tuning
+questions (2,818 questions, 323 contracts), budget 2,000, on top of sentences 500,
+keyword finds the contract, embedding inside. The three ran one after another, so
+their timings did not compete. The two larger models were run at depths 10 and 25.
+
+| Reranker | Depth | Recall | 95% interval | Hit rate | Time per question |
+|---|---|---|---|---|---|
+| none | | 54.9% | 52.7 to 57.2 | 54.8% | 35 to 39 ms |
+| minilm (23M parameters) | 10 | 60.3% | 58.0 to 62.6 | 60.3% | 53 ms |
+| minilm | 25 | 62.7% | 60.6 to 64.8 | 63.1% | 69 ms |
+| minilm | 50 | 62.5% | 60.2 to 64.6 | 62.7% | 97 ms |
+| gte-modernbert (149M) | 10 | 60.0% | 57.7 to 62.3 | 59.8% | 161 ms |
+| gte-modernbert | 25 | 63.5% | 61.4 to 65.6 | 64.1% | 338 ms |
+| bge-v2-m3 (568M) | 10 | 61.7% | 59.4 to 64.0 | 61.6% | 293 ms |
+| **bge-v2-m3** | **25** | **67.0%** | 64.8 to 69.2 | 67.5% | 657 ms |
+
+Against the small reranker on the same questions at the same depth:
+
+| Reranker | Depth | Gap | 95% interval | |
+|---|---|---|---|---|
+| gte-modernbert | 10 | -0.3 | -1.3 to +0.6 | may be chance |
+| gte-modernbert | 25 | +0.8 | -0.5 to +2.2 | may be chance |
+| bge-v2-m3 | 10 | +1.4 | +0.8 to +2.0 | more than chance |
+| bge-v2-m3 | 25 | +4.3 | +3.3 to +5.3 | more than chance |
+
+Depth 25 against depth 10: minilm +2.4 (+1.4 to +3.3), gte-modernbert +3.6 (+2.4
+to +4.7), bge-v2-m3 +5.3 (+4.2 to +6.2).
+
+Recall at the other budgets, depth 25: at 1,000 minilm 50.8%, gte-modernbert
+52.6%, bge-v2-m3 56.9%; at 5,000 minilm 72.9%, gte-modernbert 74.4%, bge-v2-m3
+74.7%.
+
+### What can and cannot be said
+
+- gte-modernbert is not shown to be better than the small reranker (+0.8, the
+  interval includes zero) and takes about five times as long. Rejected.
+- bge-v2-m3 is better than the small reranker by 4.3 points (interval +3.3 to
+  +5.3) and takes about nine and a half times as long: 657 ms against 69 ms per
+  question on this laptop.
+- The small reranker stopped improving at depth 25. bge-v2-m3 gained more from 10
+  to 25 than the small one did, so it may still be improving past 25. That is not
+  known yet; a run at depth 50 was started.
+- The small reranker's time per question was 69 ms in this run and 75 ms in the
+  earlier one. Timings on a laptop move by that much from run to run.
+- Bigger was not reliably better: the middle model gave nothing provable, the
+  largest gave a real gain.
+
+**Not decided:** which reranker to lock in. It is a trade of 4.3 points of recall
+against roughly 0.6 seconds per question, and it waits for the depth 50 result.
