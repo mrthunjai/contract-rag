@@ -4,7 +4,7 @@ Retrieval over public commercial contracts, with every design choice backed by a
 measurement on contracts that were never used for tuning. An MCP server will sit on
 top so any AI assistant can use it.
 
-**Status:** stages 1 and 2 of 6 are built: data, scorer, two ways of cutting contracts into passages, keyword search and embedding search, all measured on the tuning contracts (`docs/log.md` has the tables). Stage 3 is under way: intervals and combining are measured, reranking is not. No setup has been committed as the choice and nothing has been run on the test contracts.
+**Status:** stages 1 and 2 of 6 are built: data, scorer, two ways of cutting contracts into passages, keyword search and embedding search, all measured on the tuning contracts (`docs/log.md` has the tables). Stage 3 is under way: intervals, combining and reranking are measured on the tuning contracts. No setup has been committed as the final choice and nothing has been run on the test contracts.
 
 ## Get the data
 
@@ -76,6 +76,13 @@ Then, to compare complete setups with intervals (about four minutes):
 .venv/bin/python -m contract_search.choose
 ```
 
+And to measure reranking on top of the leading setup (about five minutes; the
+first run downloads cross-encoder/ms-marco-MiniLM-L6-v2, 91 MB, Apache 2.0):
+
+```bash
+.venv/bin/python -m contract_search.rerank_compare
+```
+
 ## Layout
 
 - `contract_search/data.py`: loads the questions and the contract text.
@@ -90,6 +97,10 @@ Then, to compare complete setups with intervals (about four minutes):
 - `contract_search/intervals.py`: 95% intervals, by redrawing whole contracts.
 - `contract_search/combine.py`: combines two rankings into one.
 - `contract_search/choose.py`: compares complete two-step setups on the tuning contracts, with intervals.
+- `contract_search/rerank.py`: a second model that re-orders the first search's best passages.
+- `contract_search/rerank_compare.py`: measures reranking and its time per question on the tuning contracts.
+- `contract_search/chosen.py`: the one setup chosen on the tuning contracts.
+- `contract_search/final_run.py`: scores the four methods on the tuning contracts (a rehearsal) or, once, on the test contracts.
 - `tests/`: checks that run on a tiny made-up data folder.
 - `docs/log.md`: dated log of what was tried, the numbers and the decisions.
 

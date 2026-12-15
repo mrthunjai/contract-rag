@@ -474,3 +474,165 @@ the fixture was wrong, not the code.
 
 **Not done:** reranking; committing the final choice; any run on the test
 contracts; reading ten misses; the decision record.
+
+## 2026-12-15: stage 3, part 3: reranking
+
+**Decided: where decisions and results are kept.** In this file, in the repository,
+dated, so they can be found later. No separate decisions document.
+
+**Model:** cross-encoder/ms-marco-MiniLM-L6-v2, version `233902d2` (pinned in
+`rerank.py`). Apache 2.0 licence, 23 million parameters, 91 MB, reads at most 512
+tokens for question and passage together. Chosen because it is the small standard
+reranker that the already-installed library loads directly, and its model card
+puts it level with the model twice its depth (74.30 against 74.31 on the card's
+own table) at about twice the speed. It was trained on web search questions, not
+contracts. No other reranker has been tried. Nothing new was installed; the model
+was downloaded into `models/`.
+
+**Built:** `rerank.py` (the model, and putting the first search's best passages in
+the reranker's order) and `rerank_compare.py`.
+
+### Result
+
+`.venv/bin/python -m contract_search.rerank_compare`, tuning questions (2,818
+questions, 323 contracts), budget 2,000, on top of the leading setup (sentences
+500, keyword finds the contract, embedding inside). Depth = how many of the first
+search's passages the reranker reads. Run twice; the scores were identical.
+
+| Depth | Recall | 95% interval | Hit rate | 95% interval | Time per question |
+|---|---|---|---|---|---|
+| none | 54.9% | 52.7 to 57.2 | 54.8% | 52.3 to 57.4 | 38 ms |
+| 10 | 60.3% | 58.0 to 62.6 | 60.3% | 57.9 to 62.8 | 58 ms |
+| **25** | **62.7%** | 60.6 to 64.8 | 63.1% | 60.7 to 65.5 | 75 ms |
+| 50 | 62.5% | 60.2 to 64.6 | 62.7% | 60.2 to 65.1 | 105 ms |
+
+Differences in recall on the same questions:
+
+| Comparison | Gap | 95% interval | |
+|---|---|---|---|
+| depth 10 against none | +5.5 | +4.4 to +6.4 | more than chance |
+| depth 25 against none | +7.9 | +6.6 to +9.2 | more than chance |
+| depth 50 against none | +7.6 | +6.3 to +8.9 | more than chance |
+| depth 25 against 10 | +2.4 | +1.4 to +3.3 | more than chance |
+| depth 50 against 25 | -0.3 | -0.7 to +0.2 | may be chance |
+
+Recall at the other budgets:
+
+| Budget | none | 10 | 25 | 50 |
+|---|---|---|---|---|
+| 1,000 | 42.4% | 50.5% | 50.8% | 50.6% |
+| 2,000 | 54.9% | 60.3% | 62.7% | 62.5% |
+| 5,000 | 69.0% | 69.0% | 72.9% | 73.3% |
+
+Time per question is the median over 100 tuning questions run one at a time on
+this laptop (an Apple-silicon MacBook, model on the graphics chip): find the
+contract, embed the question, search inside, rerank. It would differ on other
+hardware; the ratio between rows is the useful part.
+
+### What can and cannot be said
+
+- Reranking helps: +7.9 points at depth 25, interval +6.6 to +9.2, for about
+  twice the time per question (38 ms to 75 ms).
+- Depth 25 is better than 10 (+2.4, interval +1.4 to +3.3). Depth 50 is no better
+  than 25 and costs 30 ms more, so 25 is the depth to use.
+- At the 5,000 budget, depth 10 changes nothing (69.0% both): ten passages of up
+  to 500 characters all fit inside 5,000, so their order does not matter. That is
+  the scorer behaving as designed, not a fault.
+- A reranker trained on web searches still helped on contracts. A legal one might
+  help more; that was not tried.
+
+**Leading setup after reranking:** sentences, 500, keyword finds the contract,
+embedding searches inside, reranker re-orders the first 25. 62.7% recall (60.6 to
+64.8), 63.1% hit rate, 75 ms per question on this laptop.
+
+The road to that number, all on tuning questions at 2,000 characters:
+
+| Step | Recall |
+|---|---|
+| Random text | 0.01% |
+| Keyword search, one search with the whole question | 4.0% |
+| Keyword search in two steps | 36.1% |
+| Embedding search in two steps | 53.9% |
+| Keyword finds the contract, embedding searches inside | 54.9% |
+| The same with the reranker at depth 25 | 62.7% |
+
+(Sentences at 500 throughout, apart from the random row.)
+
+**Tests:** 108 pass with numpy installed; without numpy 89 pass and 19 are skipped.
+
+**Not done:** committing the final choice; any run on the test contracts; reading
+ten misses; the decision record. These tuning numbers were used to make choices,
+so they flatter the method a little; the test run is the honest number.
+
+## 2026-12-15: private repository, and a search for a better reranker
+
+**Decided: the code is backed up to a private GitHub repository** under the
+personal account, not a work organisation. The four commits were pushed, then
+rebuilt the same day with GitHub's private "noreply" address as author in place of
+a personal email address, and pushed again; the remote now ends at `c7b43f7`.
+Dates, messages and file contents are unchanged, only the commit ids differ. From
+here on new commits use the private address (set for this repository only). The contract data, the models, the saved vectors and the installed
+packages are git-ignored and were not pushed (checked: 29 files on the remote,
+none under `data/`, `models/`, `cache/` or `.venv/`). It can be made public when
+the project is ready to show.
+
+**Decided: experiments stay on this laptop**, not on a remote machine. Moving
+would mean copying the data, reinstalling the packages and rebuilding the saved
+vectors, and the laptop's graphics chip is already fast enough.
+
+### Is there a reranker trained on legal text?
+
+Looked on 15 December 2026. Nothing usable was found:
+
+| Model | Why not |
+|---|---|
+| datgacon/cuad-cross-encoder-v11 | Its card says it was trained on CUAD. Those are the contracts this project tests on, so its test score would be meaningless. Left out on purpose; a unit test keeps it out. |
+| truthsystems/legal-bge-reranker-large | Empty model card, training data not stated, 5 downloads in a month. |
+| Korean precedent and English statute rerankers | Not contracts. |
+| zeroentropy/zerank (from the makers of the benchmark) | 1.7 to 4 billion parameters, too slow for a laptop; training data not stated; two sources disagreed on the licence of zerank-2. |
+
+A general caution follows from the first row: any model that does not state its
+training data may have seen these public contracts. The models used here say what
+they were trained on or come from large general collections.
+
+**Decided: try two stronger general rerankers on the tuning contracts** before
+the setup is locked, measured the same way (score and time per question):
+
+| Name here | Model | Size | Licence |
+|---|---|---|---|
+| minilm (current) | cross-encoder/ms-marco-MiniLM-L6-v2 | 23M parameters, 91 MB | Apache 2.0 |
+| gte-modernbert | Alibaba-NLP/gte-reranker-modernbert-base | 149M parameters, 598 MB | Apache 2.0 |
+| bge-v2-m3 | BAAI/bge-reranker-v2-m3 | 568M parameters, 2.3 GB | Apache 2.0 |
+
+Each is pinned to an exact version in `rerank.py`. Published comparisons disagree
+on whether larger rerankers help outside the data they were trained on, so only a
+measurement on these contracts can say.
+
+## 2026-12-15: the final-run code, written while the reranker trial runs
+
+**Built, not yet run on real data:**
+
+- `chosen.py`: the chosen setup as six plain values (cutting, size, which search
+  finds the contract, which searches inside, which reranker, what depth). The
+  reranker line is provisional until the trial above is logged.
+- `final_run.py`: scores four methods (keyword, embedding, combined, reranked) on
+  one group of contracts, with question counts, 95% intervals, the difference
+  between each method and the one before, and the time per question.
+
+**Decided: how the test run is kept honest.**
+
+- `--split tuning` is a rehearsal. It must reproduce the tuning numbers in this
+  log before the test run, which shows the final-run code measures the same thing
+  as the code the choices were made with.
+- `--split test` refuses to start if anything is uncommitted, so the chosen setup
+  is on record (and pushed) before the test contracts are scored.
+- It also refuses to start if `results/test_run.json` already exists, so the test
+  contracts are scored once and the result cannot be picked from several runs.
+- The result file records the commit it ran from and is itself committed.
+
+**Tests:** 123 pass with numpy installed. The four methods are checked on a
+made-up two-contract corpus with made-up models, and the refusals are checked
+directly.
+
+**Not done:** the rehearsal (waiting for the reranker trial to finish, so the two
+do not compete for the graphics chip and distort the timings) and the test run.
