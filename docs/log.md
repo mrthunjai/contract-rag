@@ -893,3 +893,49 @@ alternative with its measured gap, the tuning finding that did not hold on test,
 the limits, and how the result was kept honest.
 
 **Stage 3 "done when" list:** all four items done.
+
+## 2026-12-15: stage 4 starts: models, sizes, and where no-answer questions come from
+
+**Decided: the answering models.** Claude Sonnet 5.5 as the main model and Claude
+Haiku 5.5 as a second row. A top-tier model was considered and not chosen: the task
+is reading and quoting, the comparisons of interest (budget against budget,
+retrieval against whole contract) hold for any capable model used throughout, and
+a mid-priced model is what a team answering thousands of contract questions would
+run. Whether a larger model would score higher is not measured.
+
+**Sizes, measured locally (no model called):**
+
+| | Tuning | Test |
+|---|---|---|
+| Whole contract per question, mean | 67,169 characters | 74,109 characters |
+| Marked text per question, median / 90th percentile | 366 / 1,239 | 386 / 1,287 |
+| Questions per contract, mean | 8.7 | 8.8 |
+
+On tuning, 99% of questions have under 3,500 marked characters. The longest
+question is 323 characters. Token counts are not measured yet; about 3.5 characters
+per token was assumed for cost estimates, which could be 20% off either way.
+
+**Found: the benchmark cannot supply no-answer questions.** Of 16,170 possible
+contract and question pairs, 4,042 are in the benchmark. The benchmark's own
+generation script (`generate_cuad.py` in zeroentropy-ai/legalbenchrag, MIT) skips a
+pair when the label list is empty **and** when any label could not be matched to
+exactly one place in the contract. So an absent pair may still have a clause. The
+original CUAD labels (`master_clauses.csv`, CC BY 4.0, 4 MB) are needed to tell the
+two apart. Not downloaded yet.
+
+**Written:** `contract_search/answers.py`, the grader: it looks each quote up in
+the contract and gives one of six outcomes. It calls no model. 26 hand-worked
+tests.
+
+**Decided: the answer rule and the prompt budget** (`docs/answer_rule.md`): the
+reply format, the grading rule, the prompt budget (2,000, 5,000 or 12,000
+characters of contract text), the overflow rule, the rule for choosing a budget,
+and how the test contracts are used. Agreed and committed before any model had
+produced an answer.
+
+**Written:** `contract_search/no_answer.py`, which builds no-answer questions from
+the original CUAD labels. So far it has run only on a made-up labels file.
+
+**Billing:** model calls go through a browser sign-in to a personal Claude Console
+organization that receives the monthly API credits of a personal Claude plan. No
+API key is stored in the project.
