@@ -1,6 +1,7 @@
 """The model client, tested against a stand-in so that no call is made or paid for."""
 
 import tempfile
+import threading
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
@@ -77,6 +78,17 @@ class CallKey(unittest.TestCase):
         ]
         self.assertEqual(len({base, *others}), 5)
 
+    def test_changes_when_the_reply_fields_are_reordered(self):
+        from unittest import mock
+
+        from contract_search import ask
+
+        base = call_key(SONNET, "low", "text", "question")
+        properties = ask.REPLY_SCHEMA["properties"]
+        reordered = {**ask.REPLY_SCHEMA, "properties": dict(reversed(properties.items()))}
+        with mock.patch.object(ask, "REPLY_SCHEMA", reordered):
+            self.assertNotEqual(call_key(SONNET, "low", "text", "question"), base)
+
 
 class Ask(unittest.TestCase):
     def test_sends_the_agreed_request(self):
@@ -117,6 +129,35 @@ class Ask(unittest.TestCase):
             again.ask("text", "Other?")
             Asker(later, SONNET, "high", file).ask("text", "Q?")
             self.assertEqual(len(later.requests), 2)
+
+    def test_threads_asking_the_same_thing_share_one_call(self):
+        with tempfile.TemporaryDirectory() as folder:
+            file = Path(folder) / "calls.jsonl"
+            client = StandIn(response())
+            started, release = threading.Event(), threading.Event()
+            plain = client.messages.create
+
+            def slow(**request):
+                started.set()
+                release.wait(5)
+                return plain(**request)
+
+            client.messages.create = slow
+            asker = Asker(client, SONNET, "low", file)
+            replies = []
+            threads = [
+                threading.Thread(target=lambda: replies.append(asker.ask("text", "Q?")))
+                for _ in range(4)
+            ]
+            for thread in threads:
+                thread.start()
+            started.wait(5)
+            release.set()
+            for thread in threads:
+                thread.join(5)
+            self.assertEqual((len(client.requests), asker.new_calls, len(replies)), (1, 1, 4))
+            self.assertEqual(len(set(replies)), 1)
+            self.assertEqual(len(file.read_text(encoding="utf-8").splitlines()), 1)
 
     def test_a_model_without_prices_is_refused(self):
         with self.assertRaises(ValueError):

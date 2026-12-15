@@ -26,23 +26,27 @@ You answer questions about one commercial contract, using only the contract text
 
 The text may be the whole contract or only excerpts from it. Excerpts are separated by a line containing only {MARKER}
 
-Reply with three things.
+Reply with three things, in this order.
 
-found: true only if the text you were given actually contains the clause, term or right the question asks about. If the honest answer to the question is "no" or "the text does not say", found is false, even when you can point to text that shows why. Do not guess from what contracts usually say.
+quotes: the exact passages of the text that your answer rests on, copied word for word, with nothing added, removed or replaced. Quote whole sentences or clauses. Quote every passage that answers the question and nothing that does not. Never join text from two excerpts into one quote. Leave the list empty when the text does not contain what the question asks about.
 
-quotes: the exact passages of the text that your answer rests on, copied word for word, with nothing added, removed or replaced. Quote whole sentences or clauses. Quote every passage that answers the question and nothing that does not. Never join text from two excerpts into one quote. Leave the list empty when found is false.
+answer: one or two plain sentences that answer the question, or that say the text you were given does not cover it. Do not guess from what contracts usually say.
 
-answer: one or two plain sentences that answer the question, or that say the text you were given does not cover it."""
+found: decide this last, from the answer you just wrote. true only if the text you were given actually contains the clause, term or right the question asks about. If your answer is "no", or says the text does not contain or does not say it, found is false, even when you quoted text that shows why."""
 
-# The reply's shape, enforced by the API.
+# The reply's shape, enforced by the API. The order matters: a model writes its
+# reply from left to right, and with thinking off it has nothing but what it
+# has already written to go on. With `found` first it committed to the flag
+# before writing its answer, and the two disagreed in about half of the
+# made-up outcomes (docs/log.md, 15 December 2026). So `found` comes last.
 REPLY_SCHEMA = {
     "type": "object",
     "properties": {
-        "found": {"type": "boolean"},
         "quotes": {"type": "array", "items": {"type": "string"}},
         "answer": {"type": "string"},
+        "found": {"type": "boolean"},
     },
-    "required": ["found", "quotes", "answer"],
+    "required": ["quotes", "answer", "found"],
     "additionalProperties": False,
 }
 

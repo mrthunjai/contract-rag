@@ -22,6 +22,13 @@ Three things, as JSON:
 Only `found` and `quotes` are graded. The quotes make the answer checkable without
 a human or a second model judging it.
 
+**Changed 15 December 2026, on tuning contracts, before the comparison that picks
+the size:** the model now writes the three in the order `quotes`, `answer`, `found`.
+A model writes its reply left to right. With `found` first and thinking off, it set
+the flag before writing its answer, and in 10 of 19 made-up outcomes read by hand
+the answer said "no" while the flag said found. What is graded, and how, is
+unchanged.
+
 ## The grading rule
 
 1. Each quote is looked up in the contract. Runs of white space count as one

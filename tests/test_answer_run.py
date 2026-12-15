@@ -2,11 +2,11 @@
 
 import unittest
 
-from contract_search.answer_run import arm_name, build_items, sample_contracts
+from contract_search.answer_run import ARMS, MAIN_MODEL, arm_name, build_items, percent, points, sample_contracts
 from contract_search.ask import SONNET
 from contract_search.data import Question, Span
 from contract_search.no_answer import COLUMN_QUESTIONS
-from contract_search.prompt import WHOLE
+from contract_search.prompt import SIZES, WHOLE
 
 LAW = "What is the governing law for this contract?"
 AUDIT = "What are the audit rights under this contract?"
@@ -61,6 +61,25 @@ class ArmName(unittest.TestCase):
     def test_names_say_model_effort_and_text(self):
         self.assertEqual(arm_name(SONNET, "low", 2_000), "sonnet-5-5 | effort low | 2,000 characters")
         self.assertEqual(arm_name(SONNET, "high", WHOLE), "sonnet-5-5 | effort high | whole contract")
+
+
+class Printing(unittest.TestCase):
+    def test_a_rate_is_shown_as_a_percentage_with_its_interval(self):
+        self.assertEqual(percent((0.412, 0.35, 0.4791)), "41.2% [35.0, 47.9]")
+        self.assertEqual(percent(None), "-")
+
+    def test_a_difference_is_shown_in_signed_points(self):
+        self.assertEqual(points((-0.031, -0.07, 0.008)), "-3.1 [-7.0, +0.8]")
+
+
+class TuningArms(unittest.TestCase):
+    def test_the_main_model_is_run_at_every_size_and_the_whole_contract(self):
+        shown = [size for model, _, size in ARMS["tuning"] if model == MAIN_MODEL]
+        self.assertEqual(shown, [*SIZES, WHOLE])
+
+    def test_each_model_uses_one_effort_so_the_rows_are_comparable(self):
+        for model in {model for model, _, _ in ARMS["tuning"]}:
+            self.assertEqual(len({e for m, e, _ in ARMS["tuning"] if m == model}), 1)
 
 
 if __name__ == "__main__":

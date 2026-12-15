@@ -1,6 +1,7 @@
 """Stage 4: have a model answer questions, and grade the answers. Tuning contracts only.
 
     .venv/bin/python -m contract_search.answer_run --arms pilot --answerable 10
+    .venv/bin/python -m contract_search.answer_run --arms tuning --answerable 500
 
 Each "arm" is one model, one effort setting and one amount of contract text.
 For every question the chosen search (chosen.py) finds the contract and ranks
@@ -11,6 +12,13 @@ Questions: contracts are drawn at random (fixed seed) from the tuning
 contracts until they hold `--answerable` questions that have an answer. Each
 contract also gets as many no-answer questions as it has questions with an
 answer, drawn from the original CUAD labels.
+
+With `--arms tuning` the run ends by applying the size-choice rule of
+docs/answer_rule.md to the main model's rows.
+
+The arms run side by side, one thread each. Inside an arm the questions go one
+at a time, contract by contract, so that a whole contract sent once is re-read
+from the cache by the questions that follow.
 
 THIS SPENDS MONEY: every new call is billed to the signed-in organization.
 Calls already made are read back from cache/answers/calls.jsonl for free.
@@ -23,23 +31,28 @@ import argparse
 import json
 import random
 from collections import Counter
+from concurrent.futures import ThreadPoolExecutor
 from collections.abc import Sequence
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
 from contract_search import chosen
+from contract_search.answer_table import (
+    Graded,
+    Range,
+    choose_size,
+    correct_flags,
+    differences,
+    gap,
+    rates,
+)
 from contract_search.answers import (
-    CORRECT,
-    MADE_UP,
-    UNREADABLE,
-    WRONG_REFUSAL,
-    WRONG_TEXT,
     AnswerScore,
     ContractText,
     grade,
     parse_answer,
 )
-from contract_search.ask import HAIKU, SONNET, Asker, Reply, cost
+from contract_search.ask import HAIKU, SONNET, Asker, Reply, Usage, cost
 from contract_search.choose import Searcher, _not_saved
 from contract_search.compare import Corpus
 from contract_search.data import Question, load_questions, read_contract
@@ -60,7 +73,19 @@ ARMS = {
         (SONNET, "high", SIZES[0]),
         (HAIKU, "low", SIZES[0]),
     ],
+    # Two cheap rows, to look at raw replies after a change to the prompt.
+    "probe": [(SONNET, "low", SIZES[0]), (HAIKU, "low", SIZES[0])],
+    # The comparison that picks the amount of contract text. Sonnet is the main
+    # model and the choice is made on its rows; Haiku is shown beside it.
+    "tuning": [
+        *[(SONNET, "low", size) for size in (*SIZES, WHOLE)],
+        *[(HAIKU, "low", size) for size in (*SIZES, WHOLE)],
+    ],
 }
+MAIN_MODEL = SONNET
+# The client retries a failed call this many times, waiting longer each time,
+# before the run stops. Calls already made are kept, so a stopped run resumes.
+RETRIES = 8
 
 
 @dataclass(frozen=True)
@@ -108,6 +133,20 @@ def arm_name(model: str, effort: str, size) -> str:
     return f"{model.removeprefix('claude-')} | effort {effort} | {text}"
 
 
+def percent(value: Range | None) -> str:
+    """'41.2% [35.0, 47.9]', or a dash when there were no such questions."""
+    if value is None:
+        return "-"
+    rate, low, high = value
+    return f"{100 * rate:.1f}% [{100 * low:.1f}, {100 * high:.1f}]"
+
+
+def points(value: Range) -> str:
+    """A difference in percentage points: '-3.1 [-7.0, +0.8]'."""
+    rate, low, high = value
+    return f"{100 * rate:+.1f} [{100 * low:+.1f}, {100 * high:+.1f}]"
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--arms", choices=sorted(ARMS), required=True)
@@ -129,11 +168,14 @@ def main() -> None:
         raise SystemExit(f"the labels file disagrees with the benchmark: {agreement}")
 
     contracts = sample_contracts(tuning, args.answerable)
+    if set(contracts) & load_test_contracts():
+        raise SystemExit("a test contract was drawn; refusing to run")
     items = build_items(tuning, labels, contracts)
     with_answer = sum(bool(item.marked) for item in items)
     print(
         f"Tuning contracts only. {len(contracts)} contracts, {len(items)} questions: "
-        f"{with_answer} with an answer, {len(items) - with_answer} without."
+        f"{with_answer} with an answer, {len(items) - with_answer} without.",
+        flush=True,
     )
 
     corpus_dir = args.data / "corpus"
@@ -165,14 +207,19 @@ def main() -> None:
         if item.contract not in prepared:
             prepared[item.contract] = ContractText(texts[item.contract])
     wrong_contract = sum(f != item.contract for f, item in zip(found_contract, items))
-    print(f"Step 1 found the wrong contract for {wrong_contract} of {len(items)} questions.")
+    print(
+        f"Step 1 found the wrong contract for {wrong_contract} of {len(items)} questions.",
+        flush=True,
+    )
 
-    client = anthropic.Anthropic()
-    results = []
-    total_cost = 0.0
-    total_new = 0
-    for model, effort, size in ARMS[args.arms]:
-        asker = Asker(client, model, effort)
+    client = anthropic.Anthropic(max_retries=RETRIES)
+    arms = ARMS[args.arms]
+    # One asker for each model and effort, shared by that model's arms.
+    askers = {(model, effort): Asker(client, model, effort) for model, effort, _ in arms}
+
+    def run_arm(arm) -> tuple[list[Reply], list[AnswerScore]]:
+        model, effort, size = arm
+        asker = askers[model, effort]
         replies: list[Reply] = []
         scores: list[AnswerScore] = []
         for item, contract, ranked in zip(items, found_contract, rankings):
@@ -187,31 +234,38 @@ def main() -> None:
             replies.append(reply)
             # Quotes are looked up in the contract the question is really about.
             scores.append(grade(answer, prepared[item.contract], item.marked))
+        return replies, scores
 
-        outcomes = Counter(score.outcome for score in scores)
-        answered = [s for s, item in zip(scores, items) if item.marked]
-        unanswered = [s for s, item in zip(scores, items) if not item.marked]
+    with ThreadPoolExecutor(max_workers=len(arms)) as pool:
+        outcomes = list(pool.map(run_arm, arms))
+
+    results = []
+    total_cost = 0.0
+    graded_by_arm: dict[tuple, list[Graded]] = {}
+    for arm, (replies, scores) in zip(arms, outcomes):
+        model, effort, size = arm
+        graded = [
+            Graded(item.contract, bool(item.marked), score.outcome, score.right_place)
+            for item, score in zip(items, scores)
+        ]
+        graded_by_arm[arm] = graded
+        table = rates(graded)
         spent = sum(cost(reply.usage, model) for reply in replies)
+        cold = sum(
+            cost(Usage(r.usage.prompt, 0, 0, r.usage.output), model) for r in replies
+        )
         quotes = sum(score.quotes for score in scores)
         located = sum(score.quotes_located for score in scores)
         name = arm_name(model, effort, size)
         total_cost += spent
-        total_new += asker.new_calls
         print()
         print(name)
+        print(f"  correct        {percent(table.correct)}   of {table.with_answer} with an answer")
+        print(f"  right place    {percent(table.right_place)}")
+        print(f"  wrong refusal  {percent(table.wrong_refusal)}")
+        print(f"  made up        {percent(table.made_up)}   of {table.without_answer} without")
         print(
-            f"  with an answer ({len(answered)}): "
-            f"correct {sum(s.outcome == CORRECT for s in answered)}, "
-            f"wrong text {sum(s.outcome == WRONG_TEXT for s in answered)}, "
-            f"wrong refusal {sum(s.outcome == WRONG_REFUSAL for s in answered)} "
-            f"| right place {sum(s.right_place for s in answered)}"
-        )
-        print(
-            f"  without an answer ({len(unanswered)}): "
-            f"made up {sum(s.outcome == MADE_UP for s in unanswered)}"
-        )
-        print(
-            f"  unreadable {outcomes[UNREADABLE]} | stop reasons "
+            f"  unreadable {table.unreadable} | stop reasons "
             f"{dict(Counter(reply.stop_reason for reply in replies))} | "
             f"quotes located {located} of {quotes}"
         )
@@ -219,7 +273,8 @@ def main() -> None:
             f"  per question: {sum(r.usage.prompt for r in replies) / len(replies):,.0f} tokens read "
             f"({sum(r.usage.cache_read for r in replies) / len(replies):,.0f} from cache), "
             f"{sum(r.usage.output for r in replies) / len(replies):,.0f} written, "
-            f"${spent / len(replies):.5f} | arm total ${spent:.3f} | new calls {asker.new_calls}"
+            f"${spent / len(replies):.5f} as billed, ${cold / len(replies):.5f} with no cache "
+            f"| arm total ${spent:.2f}"
         )
         results.append(
             {
@@ -228,6 +283,8 @@ def main() -> None:
                 "effort": effort,
                 "size": size,
                 "cost": spent,
+                "cost_with_no_cache": cold,
+                "rates": asdict(table),
                 "questions": [
                     {
                         "query": item.query,
@@ -245,15 +302,72 @@ def main() -> None:
             }
         )
 
+    # The size-choice rule, on the main model's rows that show excerpts.
+    sized = {
+        size: graded_by_arm[arm]
+        for arm in arms
+        for model, effort, size in [arm]
+        if model == MAIN_MODEL and size != WHOLE
+    }
+    choice = None
+    if len(sized) > 1 and len({effort for model, effort, _ in arms if model == MAIN_MODEL}) == 1:
+        flags = {size: correct_flags(graded)[0] for size, graded in sized.items()}
+        _, question_contracts = correct_flags(next(iter(sized.values())))
+        largest = max(flags)
+        print()
+        print(f"Correct rate against {largest:,} characters, question by question:")
+        gaps = differences(flags, question_contracts)
+        for size, lower in gaps.items():
+            verdict = "below by more than chance" if lower[2] < 0 else "not below by more than chance"
+            print(f"  {size:>6,} characters: {points(lower)} points, {verdict}")
+        chosen_size = choose_size(flags, question_contracts)
+        print(f"The rule picks {chosen_size:,} characters on these questions.")
+        choice = {
+            "largest": largest,
+            "differences": {str(size): list(lower) for size, lower in gaps.items()},
+            "picked": chosen_size,
+        }
+
+    # The main model against each other model, at each amount of text both saw.
+    model_gaps: dict[str, dict] = {}
+    for other in sorted({model for model, _, _ in arms} - {MAIN_MODEL}):
+        for arm in arms:
+            model, effort, size = arm
+            partner = (other, effort, size)
+            if model != MAIN_MODEL or partner not in graded_by_arm:
+                continue
+            gaps_here = gap(graded_by_arm[arm], graded_by_arm[partner])
+            if not model_gaps:
+                print()
+                print("Main model minus the other model, question by question, in points:")
+            text = "whole contract" if size == WHOLE else f"{size:,} characters"
+            shown_gaps = " | ".join(
+                f"{label} {points(value)}" for label, value in gaps_here.items() if value
+            )
+            print(f"  {other.removeprefix('claude-')}, {text}: {shown_gaps}")
+            model_gaps[f"{other}|{size}"] = {
+                label: list(value) for label, value in gaps_here.items() if value
+            }
+
+    new_calls = sum(asker.new_calls for asker in askers.values())
     print()
     print(
-        f"All arms at list prices: ${total_cost:.3f}. New calls made in this run: {total_new} "
+        f"All arms at list prices: ${total_cost:.2f}. New calls made in this run: {new_calls} "
         "(calls read back from the saved file cost nothing)."
     )
-    out = args.out or Path("cache") / f"answers_{args.arms}.json"
+    out = args.out or Path("cache") / f"answers_{args.arms}_{args.answerable}.json"
     out.parent.mkdir(parents=True, exist_ok=True)
     with open(out, "w", encoding="utf-8") as handle:
-        json.dump({"arms": results, "contracts": contracts}, handle, ensure_ascii=False)
+        json.dump(
+            {
+                "arms": results,
+                "contracts": contracts,
+                "choice": choice,
+                "main_minus_other": model_gaps,
+            },
+            handle,
+            ensure_ascii=False,
+        )
     print(f"Saved to {out}.")
 
 

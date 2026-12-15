@@ -1082,3 +1082,153 @@ direction intended and that the code is sound. It is not an accuracy measurement
 
 **Spent on model calls so far:** $0.86 + $0.84 = $1.70 at list prices, all on
 tuning contracts.
+
+## 2026-12-15: the first 208 tuning questions, eight settings
+
+**Decided:** commit the stage 4 code, then run the tuning comparison. Done in
+two steps: about 200 questions first to check the wording across several
+contracts, then the rest.
+
+Added before the run: `answer_table.py` (rates with 95% intervals, and the
+size-choice rule as code, with hand-worked tests); the runner now runs its settings
+side by side, one thread each, and two settings that ask the identical thing share
+one paid call. Re-running the pilot through the rewritten runner made 0 new calls
+and gave the same counts.
+
+`.venv/bin/python -m contract_search.answer_run --arms tuning --answerable 100`:
+13 tuning contracts, 208 questions (104 with an answer, 104 without), 1,574 new
+calls, 10 min 44 s, about **$6.05 new spend** ($6.80 for all eight rows, of which
+$0.75 was already paid in the pilot). Step 1 found the right contract for all 208.
+
+| Model, contract text | Correct | Right place | Wrong refusal | Made up | Cost per question | With no cache |
+|---|---|---|---|---|---|---|
+| Sonnet, 2,000 characters | 42.3% [32.1, 53.1] | 68.3% | 29.8% | 13.5% [5.1, 23.4] | $0.0042 | same |
+| Sonnet, 5,000 characters | 52.9% [43.9, 63.1] | 72.1% | 25.0% | 15.4% [6.7, 25.0] | $0.0065 | same |
+| Sonnet, 12,000 characters | 59.6% [50.0, 70.5] | 76.9% | 20.2% | 14.4% [6.2, 24.0] | $0.0118 | same |
+| Sonnet, whole contract | 63.5% [54.4, 73.2] | 82.7% | 12.5% | 18.3% [7.9, 29.1] | $0.0084 | $0.0558 |
+| Haiku, 2,000 characters | 48.1% [40.9, 56.8] | 68.3% | 29.8% | 18.3% [7.4, 30.2] | $0.0002 | same |
+| Haiku, 5,000 characters | 56.7% [46.7, 68.0] | 73.1% | 23.1% | 20.2% [10.5, 30.3] | $0.0004 | same |
+| Haiku, 12,000 characters | 56.7% [47.5, 67.9] | 73.1% | 21.2% | 26.0% [12.7, 39.1] | $0.0006 | same |
+| Haiku, whole contract | 61.5% [50.0, 75.3] | 76.0% | 16.3% | 22.1% [12.0, 31.3] | $0.0005 | $0.0028 |
+
+Effort low and thinking off on every row. Correct, right place and wrong refusal
+are over the 104 questions with an answer; made up is over the 104 without.
+Sonnet: no reply unreadable. Haiku: one reply at 12,000 characters and one with the
+whole contract ran past the 1,000-token answer allowance and count as unreadable.
+Quotes not found word for word: at most 2 of 224 on Sonnet, 8 of 240 on Haiku with
+the whole contract.
+
+**Size choice on these questions (Sonnet, against 12,000 characters, question by
+question):** 2,000 is 17.3 points lower [-24.7, -10.9]; 5,000 is 6.7 points lower
+[-13.8, -0.8]. Both are below by more than chance, so the rule picks 12,000. This
+is 104 questions; the choice is made on the full sample, not here.
+
+**More text helps, and most of the gain is fewer refusals.** From 2,000 characters
+to the whole contract, correct rises 21 points and wrong refusals fall 17. The
+model mostly fails by not being shown the clause, not by misreading it.
+
+**The made-up rate is not what its name says.** Reading all 19 made-up answers in
+the whole-contract Sonnet row:
+
+- 4 answer a flat "No" ("No. The agreement does not grant exclusivity") with found
+  still true. The reworded instruction reduced this habit but did not remove it.
+- 6 answer "no, but" ("no express change-of-control clause; instead, either party
+  may assign on a merger") and quote the nearest clause, with found true.
+- 9 answer "yes" and quote a real clause that the lawyers did not label under that
+  clause type. One contract has a section the model quotes as a "termination for
+  convenience" right; the labels have none. The benchmark's short questions do not
+  carry CUAD's narrower definitions of each clause type.
+
+Almost every quote is real text from the contract, so none of this is invented
+wording. The number counts "said found where the lawyers labelled nothing", and
+about half of it (10 of 19) is the found flag disagreeing with the model's own
+answer.
+
+**A likely cause, not yet tested:** the reply's fields are written in order, found
+first. With thinking off, the model commits to found before it has written its
+quotes or its answer. Putting found last would let it decide after.
+
+**Cost check:** at this rate the full comparison (about 1,000 questions) comes to
+about $33 for the eight rows, a little above the $25 to $30 estimated.
+
+**Spent on model calls so far:** $1.70 + $6.05 = about $7.75 at list prices, all on
+tuning contracts.
+
+
+## 2026-12-15: found moved to the end of the reply, and the 208 questions redone
+
+**Decided:** move `found` to the end of the reply and redo the 208 questions.
+**Asked:** whether Sonnet is needed at all if Haiku does as well at a
+twentieth of the price.
+
+**The change.** The reply's fields are now written in the order `quotes`, `answer`,
+`found`, in the reply shape and in the instructions, and the instruction for found
+says to decide it last, from the answer just written. The key that names a saved
+call now includes the field order.
+
+**Probe** (`--arms probe --answerable 10`, 44 calls, $0.11): all 44 raw replies
+have the fields in the new order, so the API honours it. Made up on the pilot
+contract: 1 of 11 for each model, from 3 of 11 each.
+
+**The redo** (`--arms tuning --answerable 100`, same 13 contracts and 208
+questions, 1,628 new calls, 11 min 52 s, about **$6.86 new spend**). Found-first
+figures in brackets.
+
+| Model, contract text | Correct | Right place | Wrong refusal | Made up |
+|---|---|---|---|---|
+| Sonnet, 2,000 characters | 45.2% [35.6, 55.8] (42.3) | 65.4% | 30.8% (29.8) | 6.7% [2.0, 12.8] (13.5) |
+| Sonnet, 5,000 characters | 52.9% [42.7, 65.0] (52.9) | 71.2% | 25.0% (25.0) | 7.7% [2.0, 15.7] (15.4) |
+| Sonnet, 12,000 characters | 55.8% [43.8, 69.7] (59.6) | 74.0% | 23.1% (20.2) | 9.6% [2.8, 19.3] (14.4) |
+| Sonnet, whole contract | 57.7% [43.8, 71.6] (63.5) | 76.9% | 15.4% (12.5) | 12.5% [4.7, 22.0] (18.3) |
+| Haiku, 2,000 characters | 41.3% [31.6, 51.9] (48.1) | 60.6% | 39.4% (29.8) | 5.8% [1.1, 10.9] (18.3) |
+| Haiku, 5,000 characters | 48.1% [36.7, 60.0] (56.7) | 63.5% | 34.6% (23.1) | 6.7% [2.1, 11.6] (20.2) |
+| Haiku, 12,000 characters | 48.1% [36.4, 60.5] (56.7) | 66.3% | 33.7% (21.2) | 6.7% [2.1, 11.8] (26.0) |
+| Haiku, whole contract | 56.7% [47.6, 67.1] (56.7) | 71.2% | 22.1% (16.3) | 17.3% [9.3, 24.7] (22.1) |
+
+No reply unreadable on either model. Quotes not found word for word: at most 5 of
+311 on Sonnet; 20 of 305 on Haiku with the whole contract.
+
+**What the change did, question by question (found-last minus found-first):**
+
+- Made up fell on every row, by more than chance on seven of the eight: Sonnet by
+  5 to 8 points, Haiku by 12 to 19 points at the three sizes.
+- **It was not free.** Haiku now refuses more: wrong refusals rose 10 to 12 points
+  at the three sizes and its correct rate fell 7 to 9 (beyond chance at 5,000 and
+  12,000). Sonnet's correct rate is unchanged within chance at the three sizes and
+  5.8 points lower with the whole contract [-11.0, -1.0].
+- Reading the 13 made-up answers left in the Sonnet whole-contract row: the flat
+  "No" with found true is gone. 4 are "no dedicated clause, but" answers; 9 say
+  yes and quote a real clause the lawyers did not label under that clause type.
+  The flag contradicting the answer went from 10 of 19 to 4 of 13.
+
+**The wording is fixed here for the comparison.** What is left in the made-up rate
+is mostly disagreement with CUAD's narrower clause definitions, which no wording
+that keeps the benchmark's questions can remove.
+
+**Sonnet against Haiku after the change (Sonnet minus Haiku, points):**
+
+| Contract text | Correct | Wrong refusal | Made up |
+|---|---|---|---|
+| 2,000 characters | +3.8 [-3.2, +11.6] | -8.7 [-13.5, -3.9] | +1.0 [-3.8, +6.2] |
+| 5,000 characters | +4.8 [-1.1, +11.0] | -9.6 [-13.5, -5.5] | +1.0 [-3.8, +6.3] |
+| 12,000 characters | +7.7 [+2.6, +12.9] | -10.6 [-15.2, -6.4] | +2.9 [-2.1, +9.7] |
+| Whole contract | +1.0 [-6.7, +8.6] | -6.7 [-11.7, -2.0] | -4.8 [-9.3, 0.0] |
+
+Before the change the two models were level on correct and Sonnet made up less.
+After it they are level on made up, and Haiku refuses more at every size: with the
+flag decided last, Haiku became cautious, Sonnet much less so. Sonnet's correct
+rate is higher by more than chance only at 12,000 characters. **Sonnet stays the
+main model, as the rule already says, and Haiku stays the second row.** The answer
+to the question is the comparison itself: Haiku costs a twentieth as much and
+wrongly refuses about ten points more often.
+
+**The size choice flipped with the wording**, which shows 104 questions are too
+few to make it: found-first picked 12,000 (5,000 was 6.7 points lower
+[-13.8, -0.8]); found-last picks 5,000 (2.9 points lower [-8.8, +2.6]). The choice
+is made on the full sample.
+
+Added to the runner: the main model minus the other model at each size, question
+by question (`gap` in `answer_table.py`, with tests).
+
+**Spent on model calls so far:** about $14.72 at list prices ($7.75 + $0.11 +
+$6.86), all on tuning contracts.

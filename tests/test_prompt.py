@@ -60,8 +60,14 @@ class FixedParts(unittest.TestCase):
             self.assertIn(word, INSTRUCTIONS)
 
     def test_the_reply_shape_matches_what_the_grader_reads(self):
-        self.assertEqual(REPLY_SCHEMA["required"], ["found", "quotes", "answer"])
+        self.assertEqual(set(REPLY_SCHEMA["required"]), {"found", "quotes", "answer"})
         self.assertIs(REPLY_SCHEMA["additionalProperties"], False)
+
+    def test_found_is_written_last_so_it_follows_the_answer(self):
+        self.assertEqual(list(REPLY_SCHEMA["properties"]), ["quotes", "answer", "found"])
+        self.assertEqual(REPLY_SCHEMA["required"], ["quotes", "answer", "found"])
+        self.assertLess(INSTRUCTIONS.index("\nquotes:"), INSTRUCTIONS.index("\nanswer:"))
+        self.assertLess(INSTRUCTIONS.index("\nanswer:"), INSTRUCTIONS.index("\nfound:"))
 
 
 if __name__ == "__main__":
