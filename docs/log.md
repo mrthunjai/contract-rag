@@ -939,3 +939,146 @@ the original CUAD labels. So far it has run only on a made-up labels file.
 **Billing:** model calls go through a browser sign-in to a personal Claude Console
 organization that receives the monthly API credits of a personal Claude plan. No
 API key is stored in the project.
+
+## 2026-12-15: the labels file, and the first pilot with a model
+
+### The original CUAD labels
+
+`master_clauses.csv` from `theatticusproject/cuad` on Hugging Face, revision
+`a3c393f5d103fd0c516374e4fdff676c8176dcb1`, 3,955,428 bytes, sha256
+`4da237be...06823720`, CC BY 4.0. Kept in `data/cuad_labels/`, which git ignores.
+
+- All 462 benchmark contracts are in it, and no benchmark question is labelled
+  empty: the labels and the benchmark agree.
+- Of the 16,170 contract and clause-type pairs: 4,042 are benchmark questions,
+  11,572 are labelled empty (possible no-answer questions), and **556 have a
+  labelled clause but were left out of the benchmark**. Treating every absent pair
+  as "no answer" would have been wrong for those 556.
+- Drawing one no-answer question per question with an answer gives 2,745 on tuning
+  and 1,191 on test (a few contracts have too few empty clause types to match).
+
+### Settings chosen before the first call
+
+- Thinking is off on both models (`between_tools` on Sonnet 5.5, `disabled` on
+  Haiku 5.5), so the 1,000-token answer allowance is exactly what the model may
+  write.
+- No fallback to another model. A reply the model declines to give counts as
+  unreadable; an answer from a different model would not be a measurement of this
+  one.
+- Whole contracts are sent with the contract text marked for caching, so later
+  questions about the same contract re-read it at the cached price.
+- Every call is saved to `cache/answers/calls.jsonl` and never paid for twice.
+
+### The pilot
+
+`.venv/bin/python -m contract_search.answer_run --arms pilot --answerable 10`. One
+tuning contract (a 116,873-character franchise agreement), 22 questions: 11 with an
+answer, 11 without. 132 calls, 6 minutes, **$0.86 at list prices**. Step 1 found
+the right contract for all 22.
+
+| Model, effort, contract text | Correct | Wrong text | Wrong refusal | Made up | Tokens read | Written | Cost per question |
+|---|---|---|---|---|---|---|---|
+| Sonnet, low, 2,000 characters | 3 of 11 | 4 | 4 | 5 of 11 | 1,330 | 171 | $0.0044 |
+| Sonnet, low, 5,000 characters | 4 | 4 | 3 | 4 | 2,410 | 186 | $0.0067 |
+| Sonnet, low, 12,000 characters | 4 | 4 | 3 | 5 | 4,918 | 192 | $0.0118 |
+| Sonnet, low, whole contract | 5 | 5 | 1 | 5 | 40,733 (38,806 cached) | 308 | $0.0117 |
+| Sonnet, high, 2,000 characters | 3 | 4 | 4 | 4 | 1,330 | 170 | $0.0044 |
+| Haiku, low, 2,000 characters | 3 | 3 | 5 | 4 | 1,330 | 167 | $0.0002 |
+
+No reply was unreadable and none was cut off. Quotes found in the contract: all of
+them with excerpts; 50 of 53 with the whole contract.
+
+**Twenty-two questions about one contract prove that the plumbing works and what a
+call costs. They say nothing reliable about accuracy.** The answers were read one
+by one to see what the outcomes mean, and three things stood out.
+
+1. **"Made up" was mostly my instruction, not invention.** Asked "Are any of the
+   licenses irrevocable or perpetual?", the model answered "No, the license runs
+   for a fixed term", quoted the term clause, and set found to true. The answer is
+   right; the flag is wrong. The instruction said found is true "if the text
+   contains what the question asks about", and the model read that as "if the text
+   answers the question". At least four of the five made-up outcomes with the whole
+   contract are of this kind. **Changed:** the instruction now says found is false
+   when the honest answer is "no" or "the text does not say", even if text shows
+   why. The rule in `docs/answer_rule.md` is unchanged; this is its wording in the
+   prompt.
+2. **"Wrong text" was often a right answer quoting different text from the
+   lawyers.** For the right of first refusal the lawyers marked 3,419 characters;
+   the model quoted the heading and the two key sentences, 28% of it, and is
+   counted wrong. For "minimum commitment" the lawyers marked a duty to employ one
+   restaurant manager; the model quoted the duty to stay open minimum hours. The
+   labels follow CUAD's own definitions of each clause type, which the short
+   question does not carry.
+3. **With everything in view the model still scored 5 of 11.** So a low correct
+   rate is partly the labels' convention and the half-the-text line, not only the
+   search or the model. The whole-contract row is the practical ceiling to compare
+   against.
+
+Other things measured:
+
+- **Tokens.** This contract is about 2.9 characters per token, not the 3.5 assumed,
+  so earlier cost estimates were about 20% low. The fixed parts of the prompt
+  (instructions, reply shape, question) come to roughly 640 tokens.
+- **Caching changes the cost story.** With 22 questions about one contract, the
+  whole contract cost the same per question as 12,000 characters ($0.0117), because
+  95% of what was read came from the cache at a twentieth of the price. Sent cold
+  each time it would be about $0.085, nineteen times the 2,000-character prompt.
+  The cost table must show both.
+- **Effort made no difference with thinking off:** same tokens, near-identical
+  outcomes. Low is used from here.
+
+**Not decided:** whether to report a second, more lenient measure beside the
+headline (for example, "quoted at least part of the marked text"), which would
+separate "found the right place" from "quoted half of everything marked".
+
+## 2026-12-15: the pilot again with the reworded instruction, and a second column
+
+**Decided:** re-run the pilot with the reworded instruction, and report a
+second, more lenient column beside the headline.
+
+**The second column, "right place":** the model said found and its quotes share at
+least one character with the marked text. Added to `answers.py` with five
+hand-worked tests and to `docs/answer_rule.md`, dated as an addition. The headline
+numbers and the size-choice rule do not use it.
+
+**The re-run.** Same command, same contract, same 22 questions; 132 new calls,
+5 min 36 s, **$0.84**. The reworded instruction is about 28 tokens longer.
+First wording in brackets.
+
+| Model, effort, contract text | Correct | Right place | Wrong refusal | Made up (of 11) |
+|---|---|---|---|---|
+| Sonnet, low, 2,000 characters | 3 (3) | 6 | 4 (4) | 3 (5) |
+| Sonnet, low, 5,000 characters | 3 (4) | 6 | 5 (3) | 1 (4) |
+| Sonnet, low, 12,000 characters | 4 (4) | 7 | 3 (3) | 2 (5) |
+| Sonnet, low, whole contract | 5 (5) | 7 | 1 (1) | 2 (5) |
+| Sonnet, high, 2,000 characters | 3 (3) | 6 | 4 (4) | 2 (4) |
+| Haiku, low, 2,000 characters | 3 (3) | 6 | 5 (5) | 3 (4) |
+
+No reply unreadable or cut off. Every quote was found in the contract (the first
+wording had 3 of 53 not found with the whole contract).
+
+What changed, question by question:
+
+- **Sixteen outcomes went from made up to correct refusal, and none went the other
+  way.** Across the six rows, made-up outcomes fell from 27 to 13. The questions
+  that flipped are the "No, the contract does not..." kind the rewording was aimed
+  at (irrevocable or perpetual licenses, termination for convenience, affiliates'
+  licensing rights).
+- **A possible cost:** at 5,000 characters, two questions with an answer became
+  wrong refusals (one had been correct). With 11 questions and a model that does
+  not answer identically every time, this cannot be told apart from chance. The
+  larger tuning sample will show whether the stricter wording makes the model
+  refuse more.
+- **Still wrong with the whole contract:** one reply says "No. The contract
+  expressly denies any exclusive territory" with found set to true (the old habit),
+  and one reads an unlimited indemnity as uncapped liability where the lawyers
+  labelled none.
+- **Right place is 6 or 7 of 11 where correct is 3 to 5.** Two whole-contract
+  replies quote the right clause but under half of a long marked passage (570 of
+  3,419 characters; 553 of 2,248).
+
+**Caution:** one contract, 22 questions. This shows the rewording works in the
+direction intended and that the code is sound. It is not an accuracy measurement.
+
+**Spent on model calls so far:** $0.86 + $0.84 = $1.70 at list prices, all on
+tuning contracts.

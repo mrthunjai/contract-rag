@@ -11,3 +11,5 @@ dependencies = []
 # Embedding search (stage 2). Versions are the ones the logged numbers were
 # measured with.
 embedding = ["sentence-transformers==6.3.0", "numpy==2.5.5", "torch==2.15.0"]
+# Asking a model (stage 4). The version the logged answers were produced with.
+answers = ["anthropic==2.21.0"]

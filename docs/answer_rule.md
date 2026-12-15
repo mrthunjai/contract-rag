@@ -52,6 +52,16 @@ a human or a second model judging it.
 Reported next to them, never as the headline: mean recall and precision, the share
 of quotes not located, unreadable replies, and tokens and cost per question.
 
+**Added 15 December 2026, after the first 22-question pilot and before any
+comparison run:** a second column, the **right-place rate**, over the questions
+with an answer. A reply is in the right place when the model said found and its
+quotes share at least one character with the marked text. Reading the pilot's
+answers showed replies that quoted the two key sentences of a clause where the
+lawyers had marked the whole of it (3,419 characters), which the half-the-text line
+counts as wrong text. The right-place rate separates "pointed at the right clause"
+from "quoted half of everything marked". It is always at least the correct rate.
+The headline numbers and the choice rule are unchanged and do not use it.
+
 ### Why this rule
 
 - **A half, as in stage 3.** A question was a retrieval hit when half its marked

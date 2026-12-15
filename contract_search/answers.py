@@ -140,6 +140,16 @@ class AnswerScore:
         """None when no quote was located."""
         return self.shared_chars / self.quoted_chars if self.quoted_chars else None
 
+    @property
+    def right_place(self) -> bool:
+        """The model said found and quoted at least some of the marked text.
+
+        A more lenient reading than `correct`: it asks whether the model pointed
+        at the right place, not whether it quoted half of everything marked.
+        Every correct answer is also in the right place.
+        """
+        return self.outcome in (CORRECT, WRONG_TEXT) and self.shared_chars > 0
+
 
 def grade(
     answer: Answer | None, contract: ContractText, marked: Sequence[Interval]

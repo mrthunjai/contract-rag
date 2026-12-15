@@ -148,6 +148,39 @@ class Grade(unittest.TestCase):
         self.assertEqual(grade(answer, contract, []).quoted_chars, 30)
 
 
+class RightPlace(unittest.TestCase):
+    """The lenient column: said found, and quoted at least some marked text."""
+
+    def setUp(self):
+        self.contract = ContractText(TEXT)
+
+    def test_a_correct_answer_is_in_the_right_place(self):
+        score = grade(Answer(True, ["This Agreement is governed by the laws of Ohio."]), self.contract, [LAW])
+        self.assertEqual(score.outcome, CORRECT)
+        self.assertTrue(score.right_place)
+
+    def test_a_short_quote_inside_the_marked_text_is_wrong_text_but_right_place(self):
+        # 20 of 47 marked characters: under half, but it points at the clause.
+        score = grade(Answer(True, ["by the laws of Ohio."]), self.contract, [LAW])
+        self.assertEqual((score.outcome, score.shared_chars), (WRONG_TEXT, 20))
+        self.assertTrue(score.right_place)
+
+    def test_quoting_a_different_clause_is_not_the_right_place(self):
+        score = grade(Answer(True, ["Neither party may assign it."]), self.contract, [LAW])
+        self.assertEqual((score.outcome, score.shared_chars), (WRONG_TEXT, 0))
+        self.assertFalse(score.right_place)
+
+    def test_a_refusal_is_never_the_right_place(self):
+        score = grade(Answer(False, ["This Agreement is governed by the laws of Ohio."]), self.contract, [LAW])
+        self.assertEqual(score.outcome, WRONG_REFUSAL)
+        self.assertFalse(score.right_place)
+
+    def test_a_question_with_no_answer_has_no_right_place(self):
+        score = grade(Answer(True, ["Neither party may assign it."]), self.contract, [])
+        self.assertEqual(score.outcome, MADE_UP)
+        self.assertFalse(score.right_place)
+
+
 class NoAnswerQuestions(unittest.TestCase):
     def setUp(self):
         self.contract = ContractText(TEXT)
