@@ -16,5 +16,5 @@ FIND = "keyword"
 INSIDE = "embedding"
 
 # Step 3: which reranker re-orders the best passages, and how many it reads.
-RERANKER = "minilm"
+RERANKER = "bge-v2-m3"
 DEPTH = 25

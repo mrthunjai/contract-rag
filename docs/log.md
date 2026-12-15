@@ -688,3 +688,67 @@ Recall at the other budgets, depth 25: at 1,000 minilm 50.8%, gte-modernbert
 
 **Not decided:** which reranker to lock in. It is a trade of 4.3 points of recall
 against roughly 0.6 seconds per question, and it waits for the depth 50 result.
+
+## 2026-12-15: the largest reranker at depth 50
+
+`.venv/bin/python -m contract_search.rerank_compare --reranker bge-v2-m3 --depths
+10 25 50`, tuning questions, budget 2,000. One hour. The depth 10 and 25 scores
+matched the earlier run exactly.
+
+| Depth | Recall | 95% interval | Hit rate | Time per question |
+|---|---|---|---|---|
+| 10 | 61.7% | 59.4 to 64.0 | 61.6% | 336 ms |
+| 25 | 67.0% | 64.8 to 69.2 | 67.5% | 656 ms |
+| 50 | 67.8% | 65.5 to 70.0 | 68.6% | 1,292 ms |
+
+Depth 50 against 25: +0.8 (interval +0.2 to +1.5), more than chance but small.
+Against the small reranker at the same depth: +5.4 (+4.3 to +6.4) at depth 50.
+Recall at 5,000 characters: 74.7% at depth 25, 77.4% at depth 50.
+
+### What can and cannot be said
+
+- Going from depth 25 to 50 with the large reranker buys 0.8 points and doubles
+  the time per question to 1.3 seconds. Going from 10 to 25 bought 5.3 points.
+  Depth 25 is where most of the gain is.
+- Depth 50 does help more at the 5,000 budget (+2.7 points), which is not the
+  headline budget.
+
+**The three candidates for the final setup** (tuning questions, budget 2,000):
+
+| Reranker | Depth | Recall | Time per question |
+|---|---|---|---|
+| minilm | 25 | 62.7% | 69 ms |
+| bge-v2-m3 | 25 | 67.0% | 656 ms |
+| bge-v2-m3 | 50 | 67.8% | 1,292 ms |
+
+## 2026-12-15: the final setup is chosen
+
+**Decided: the setup that goes to the test contracts** (`contract_search/chosen.py`):
+
+| Choice | Value | Measured against |
+|---|---|---|
+| Search in two steps | yes | one search with the whole question: 4% |
+| Cutting | whole sentences | fixed size with overlap: -2.6 points |
+| Passage size | 500 characters | 250: -8.6 points; 1,000: -8.1 points |
+| Finds the contract | keyword search | embedding search: -1.0 point |
+| Searches inside it | embedding search | keyword: -18.8 points; both combined: -6.9 points |
+| Reranker | BAAI/bge-reranker-v2-m3 | small reranker: -4.3 points; none: -12.1 points |
+| Reranker depth | 25 | 10: -5.3 points; 50: +0.8 points for twice the time |
+
+On the tuning questions this setup found 67.0% of the marked text within 2,000
+characters (interval 64.8 to 69.2), hit rate 67.5%, at about 0.66 seconds per
+question on this laptop.
+
+**Why the large reranker at depth 25 and not the alternatives:**
+
+- Against the small reranker (62.7% at 0.07 seconds): the 4.3-point gain is more
+  than chance, and the extra 0.6 seconds is hard to notice in a tool called by an
+  AI assistant that takes seconds to answer. For a live search box the small one
+  would be the choice, and its numbers are above.
+- Against depth 50 (67.8% at 1.3 seconds): under one point for double the wait.
+
+**Known cost:** a 2.3 GB model download for anyone who runs the project.
+
+**Caution recorded before the test run:** every number above comes from the tuning
+contracts and was used to make these choices, so the test result is expected to be
+somewhat lower. Whatever it is, it is the number to quote.
