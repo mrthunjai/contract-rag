@@ -752,3 +752,95 @@ question on this laptop.
 **Caution recorded before the test run:** every number above comes from the tuning
 contracts and was used to make these choices, so the test result is expected to be
 somewhat lower. Whatever it is, it is the number to quote.
+
+## 2026-12-15: the rehearsal, and the one test run
+
+### Rehearsal on the tuning contracts
+
+`.venv/bin/python -m contract_search.final_run --split tuning`, 34 minutes.
+Keyword 36.1%, embedding 53.9%, combined 54.9%, reranked 67.0%: the logged
+numbers. Compared question by question with the results saved by `choose.py` and
+`rerank_compare.py`, all four methods were identical on all 2,818 questions at
+every budget. The final-run code measures the same thing as the code the choices
+were made with.
+
+### The test run
+
+`.venv/bin/python -m contract_search.final_run --split test`, run once, at
+09:23 UTC, from commit `ab72a42` with nothing uncommitted. That commit, which
+contains the chosen setup, had been pushed to GitHub at 08:39 UTC. 15 minutes.
+The result is in `results/test_run.json`.
+
+**1,224 questions about 139 test contracts, searching all 462 contracts, budget
+2,000 characters, sentence cutting at 500.**
+
+| Method | Recall | 95% interval | Hit rate | 95% interval |
+|---|---|---|---|---|
+| Keyword (finds the contract and searches inside) | 32.8% | 29.6 to 35.9 | 31.2% | 27.6 to 34.8 |
+| Embedding (finds the contract and searches inside) | 51.0% | 47.6 to 54.5 | 50.5% | 46.8 to 54.2 |
+| Combined (keyword finds, embedding inside) | 51.5% | 48.1 to 55.0 | 51.1% | 47.6 to 54.8 |
+| **Reranked (the chosen setup)** | **63.9%** | 60.4 to 67.4 | 64.3% | 60.5 to 68.0 |
+
+Each method against the one before, same questions:
+
+| Comparison | Gap | 95% interval | |
+|---|---|---|---|
+| Embedding minus keyword | +18.2 | +15.1 to +21.5 | more than chance |
+| Combined minus embedding | +0.5 | -0.9 to +1.9 | may be chance |
+| Reranked minus combined | +12.4 | +10.2 to +14.7 | more than chance |
+
+Recall at each budget:
+
+| Method | 1,000 | 2,000 | 5,000 |
+|---|---|---|---|
+| Keyword | 23.1% | 32.8% | 47.4% |
+| Embedding | 39.7% | 51.0% | 65.5% |
+| Combined | 40.1% | 51.5% | 66.0% |
+| Reranked | 53.2% | 63.9% | 71.3% |
+
+Time per question for the chosen setup (median of 100 test questions, one at a
+time, this laptop): search 39 ms, reranking adds 609 ms.
+
+### Tuning against test
+
+| Method | Tuning | Test | Change |
+|---|---|---|---|
+| Keyword | 36.1% | 32.8% | -3.3 |
+| Embedding | 53.9% | 51.0% | -2.9 |
+| Combined | 54.9% | 51.5% | -3.4 |
+| Reranked | 67.0% | 63.9% | -3.1 |
+
+### What can and cannot be said
+
+- **The number to quote is 63.9% recall (60.4 to 67.4) and 64.3% hit rate, on
+  1,224 questions about 139 contracts never used for any choice.**
+- The test numbers are about 3 points below tuning for every method, as expected
+  and as written down before the run. The drop is the same size for keyword
+  search, which had nothing tuned to it, so most of it is these 139 contracts
+  being somewhat harder rather than the choices being over-fitted. The test
+  interval for the chosen setup (60.4 to 67.4) still contains the tuning figure.
+- The order of the methods held, and so did the sizes of the two large steps:
+  embedding over keyword +18.2 (tuning +17.8), reranking +12.4 (tuning +12.1).
+- **One tuning finding did not hold up.** Letting keyword search find the contract
+  was +1.0 over embedding search on tuning, flagged then as the result to trust
+  least. On test it is +0.5 with an interval that includes zero. It cannot be
+  claimed as a gain. It costs nothing and does no harm, so the setup stands, but
+  the write-up must say "no measurable difference", not "better".
+- The intervals are wider on test (about 7 points against 4.4) because there are
+  fewer contracts.
+
+### Limits that go with the number
+
+- The questions all have the benchmark's fixed form, and step 2 relies on it to
+  separate the contract's name from the actual question.
+- Every question here has an answer in its contract. Nothing yet says what the
+  setup does when the contract has no such clause (stage 4).
+- One embedding model, three rerankers, one laptop. K1, B, the overlap and the
+  combining constant were left at their usual values.
+- The test contracts have now been scored once. They must not be used to choose
+  anything from here on.
+
+**Stage 3 "done when" list:** the chosen configuration was committed before the
+test run: done. The test table covers keyword, embedding, combined and reranked,
+with question counts, 95% intervals and reranker time per query: done. Ten misses
+explained: not done. One-page decision record: not done.
