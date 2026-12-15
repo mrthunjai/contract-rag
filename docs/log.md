@@ -1325,3 +1325,82 @@ above (+6.3 [+3.1, +9.6] correct).
 **Spent on model calls so far:** about $40.44 at list prices, all on tuning
 contracts.
 
+## 2026-12-15: the test run
+
+`answer_run --split test --arms test`, run once from commit `e79d5af` (clean tree,
+checked by the run's own guard). Started 17:22 UTC, finished 19:44 UTC, exit 0.
+139 test contracts, 2,415 questions: 1,224 with an answer and 1,191 without.
+9,612 new calls, $49.96 at list prices. Result in `results/answers_test.json`.
+
+| Model, contract text shown | Correct | Right place | Wrong refusal | Made up | Cost per question |
+|---|---|---|---|---|---|
+| Sonnet 5.5, 12,000 characters | 59.5% [56.1, 62.9] | 72.8% [69.7, 75.8] | 21.4% [19.1, 23.9] | 16.3% [14.1, 18.4] | $0.0117 |
+| Sonnet 5.5, whole contract | 67.4% [64.2, 70.5] | 80.4% [77.8, 82.8] | 15.4% [13.5, 17.5] | 19.8% [17.2, 22.3] | $0.0079 ($0.0523 with no cache) |
+| Haiku 5.5, 12,000 characters | 54.6% [50.9, 58.6] | 68.8% [65.7, 71.8] | 26.5% [23.8, 29.2] | 14.9% [12.8, 16.9] | $0.0006 |
+| Haiku 5.5, whole contract | 63.1% [59.6, 66.5] | 75.8% [73.1, 78.4] | 18.5% [16.4, 20.8] | 22.7% [20.0, 25.4] | $0.0005 ($0.0026 with no cache) |
+
+Correct, right place and wrong refusal are out of the 1,224 questions with an
+answer; made up is out of the 1,191 without. Brackets are 95% intervals from
+redrawing whole contracts.
+
+Counts behind the rates, questions with an answer (correct / wrong text / wrong
+refusal / unreadable): Sonnet 12,000: 728 / 227 / 262 / 7. Sonnet whole: 825 / 200 /
+189 / 10. Haiku 12,000: 668 / 231 / 324 / 1. Haiku whole: 772 / 221 / 226 / 5.
+Questions without an answer (correct refusal / made up): 997 / 194, 955 / 236,
+1,014 / 177, 920 / 270 (plus 1 unreadable for Haiku whole). Every unreadable
+reply was one cut off at the 1,000-token allowance.
+
+**Whole contract minus 12,000 characters, question by question, in points:**
+
+| Model | Correct | Wrong refusal | Made up |
+|---|---|---|---|
+| Sonnet 5.5 | +7.9 [+5.7, +10.1] | -6.0 [-7.7, -4.3] | +3.5 [+2.2, +4.8] |
+| Haiku 5.5 | +8.5 [+6.0, +10.8] | -8.0 [-10.2, -5.7] | +7.8 [+6.0, +9.7] |
+
+**Sonnet minus Haiku, question by question, in points:**
+
+| Contract text | Correct | Wrong refusal | Made up |
+|---|---|---|---|
+| 12,000 characters | +4.9 [+2.9, +6.8] | -5.1 [-6.8, -3.4] | +1.4 [-0.3, +3.2] |
+| Whole contract | +4.3 [+2.2, +6.3] | -3.0 [-4.8, -1.3] | -2.9 [-4.7, -1.0] |
+
+**Against the tuning numbers.** The correct rates held: Sonnet 61.5% on tuning and
+59.5% on test at 12,000 characters, 67.8% and 67.4% with the whole contract;
+Haiku 55.9% and 54.6%, 63.4% and 63.1%. Every test figure is inside the tuning
+interval. Two rates came out worse on test: made up is 4 to 5 points higher on
+every row (Sonnet at 12,000 characters 12.3% on tuning, 16.3% on test), and
+Sonnet's wrong refusals at 12,000 characters rose from 16.8% to 21.4%. The
+ordering of the four rows is the same on both sets.
+
+**The search still costs accuracy, and by more than chance.** The whole contract
+is correct 7.9 points more often than 12,000 characters of excerpts on Sonnet,
+with 6.0 points fewer wrong refusals and 3.5 points more made-up answers.
+
+**Cost.** With about 17 questions per contract asked back to back, the whole
+contract was re-read from the cache on 2,275 of 2,415 questions and cost less
+than the excerpts ($19.02 against $28.27 for Sonnet). Sent fresh every time it
+would have cost $126.18, 4.5 times the excerpts.
+
+**Step 1 sent 59 of the 2,415 questions to the wrong contract** (31 with an
+answer, 28 without); on the 992 tuning questions it was none. They belong to four
+contracts, and 28 of the 59 went to a tuning contract. At least one is the same
+agreement filed twice under two file names, which is why a few of these still
+grade as correct. They are counted in every rate above. Left out, the correct
+rate on the remaining 1,193 questions is 60.4% (Sonnet, 12,000), 68.6% (Sonnet,
+whole), 55.4% and 64.0% (Haiku), about one point higher. The whole-contract rows
+are affected the same way, because they are given the contract step 1 found.
+Checked with `find_contract` alone, no model calls.
+
+**A flaw in the record, left as it is.** The result file says
+`"uncommitted_changes": true`. That is wrong: the runner read the git status
+after it had created the result file, so the new file itself was the uncommitted
+change. The tree was clean when the run began (the guard refuses otherwise) and
+the recorded commit is `e79d5af`. The result file is not edited; the runner now
+reads the status before creating the file.
+
+**Not measured:** any size other than 12,000 characters on the test contracts;
+any model other than these two; thinking switched on; whether a human reader
+would agree with the grading rule on the 227 wrong-text answers.
+
+**Spent on model calls in stage 4:** about $90.40 at list prices ($40.44 on tuning
+contracts, $49.96 on the test run).

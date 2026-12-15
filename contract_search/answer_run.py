@@ -448,13 +448,17 @@ def main() -> None:
     else:
         out = args.out or Path("cache") / f"answers_{args.arms}_{args.answerable}.json"
     out.parent.mkdir(parents=True, exist_ok=True)
+    # Read before the result file is created: a new, untracked result file would
+    # itself count as an uncommitted change.
+    commit = _git("rev-parse", "HEAD")
+    uncommitted = bool(_git("status", "--porcelain"))
     with open(out, "w", encoding="utf-8") as handle:
         json.dump(
             {
                 "split": args.split,
                 "run_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
-                "commit": _git("rev-parse", "HEAD"),
-                "uncommitted_changes": bool(_git("status", "--porcelain")),
+                "commit": commit,
+                "uncommitted_changes": uncommitted,
                 "arms": results,
                 "contracts": contracts,
                 "choice": choice,
