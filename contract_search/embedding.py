@@ -102,11 +102,17 @@ def passage_vectors(
 class EmbeddingIndex:
     """Passage vectors ready to search. Passages are known by their position."""
 
-    def __init__(self, vectors: np.ndarray, encode_queries: Encode) -> None:
+    def __init__(
+        self,
+        vectors: np.ndarray,
+        encode_queries: Encode,
+        known: dict[str, np.ndarray] | None = None,
+    ) -> None:
+        """`known` is questions that were already embedded, mapped to their vectors."""
         self.vectors = np.asarray(vectors, dtype=np.float32)
         self.size = len(self.vectors)
         self._encode_queries = encode_queries
-        self._known: dict[str, np.ndarray] = {}
+        self._known: dict[str, np.ndarray] = dict(known or {})
 
     def prepare(self, queries: Iterable[str]) -> None:
         """Embed many questions in one go, which is much faster than one by one."""

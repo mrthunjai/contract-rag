@@ -98,6 +98,7 @@ class Corpus:
                 self.passages.append(Span(contract, start, end))
                 texts.append(text[start:end])
             self.ranges[contract] = (first, len(self.passages))
+        self.texts = texts
         if search == "keyword":
             self.index = KeywordIndex(texts)
         elif search == "embedding":

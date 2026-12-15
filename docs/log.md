@@ -357,3 +357,120 @@ tried. K1, B and the overlap are untuned. Results on the laptop's graphics chip
 may differ in the last decimal from a run on another machine. One speed check
 embedded passages from 12 contracts picked without regard to the split, without
 scoring anything.
+
+## 2026-12-15: stage 3, parts 1 and 2: intervals and combining
+
+**Built:**
+
+- `intervals.py`: 95% intervals by redrawing whole contracts 2,000 times (seed 0).
+- `combine.py`: combines rankings by place (reciprocal rank fusion, K = 60, the
+  usual value, not tuned).
+- `choose.py`: every two-step setup on the tuning questions, with intervals, and
+  the per-question results saved to `cache/tuning_scores.json`.
+
+A setup is now four choices: the cutting, the size, which search finds the
+contract, and which search works inside it ("both" = the two rankings combined).
+
+### Result
+
+`.venv/bin/python -m contract_search.choose`, tuning questions (2,818 questions,
+323 contracts), searching 462 contracts, budget 2,000. Four minutes.
+
+| Cutting | Size | Finds contract | Inside | Recall | 95% interval | Hit rate | 95% interval |
+|---|---|---|---|---|---|---|---|
+| fixed | 250 | keyword | keyword | 32.2% | 30.4 to 34.0 | 30.6% | 28.4 to 32.7 |
+| fixed | 250 | embedding | embedding | 49.1% | 46.9 to 51.3 | 48.7% | 46.1 to 51.3 |
+| fixed | 250 | keyword | embedding | 49.3% | 46.9 to 51.6 | 49.1% | 46.3 to 51.8 |
+| fixed | 250 | keyword | both | 44.1% | 42.0 to 46.2 | 43.4% | 40.8 to 45.8 |
+| fixed | 500 | keyword | keyword | 38.7% | 36.8 to 40.7 | 38.6% | 36.5 to 40.8 |
+| fixed | 500 | embedding | embedding | 51.6% | 49.4 to 53.9 | 52.3% | 49.9 to 54.8 |
+| fixed | 500 | keyword | embedding | 52.3% | 50.1 to 54.4 | 53.1% | 50.7 to 55.3 |
+| fixed | 500 | keyword | both | 49.6% | 47.5 to 51.6 | 50.3% | 48.0 to 52.6 |
+| fixed | 1,000 | keyword | keyword | 37.9% | 35.9 to 39.9 | 37.5% | 35.3 to 39.7 |
+| fixed | 1,000 | embedding | embedding | 44.8% | 42.6 to 46.9 | 45.0% | 42.7 to 47.3 |
+| fixed | 1,000 | keyword | embedding | 44.9% | 42.8 to 47.2 | 45.2% | 43.0 to 47.6 |
+| fixed | 1,000 | keyword | both | 46.1% | 44.0 to 48.3 | 45.7% | 43.5 to 48.0 |
+| sentences | 250 | keyword | keyword | 30.4% | 28.6 to 32.2 | 28.5% | 26.5 to 30.7 |
+| sentences | 250 | embedding | embedding | 45.8% | 43.3 to 48.3 | 44.1% | 41.3 to 47.0 |
+| sentences | 250 | keyword | embedding | 46.3% | 43.8 to 48.9 | 44.9% | 42.0 to 47.9 |
+| sentences | 250 | keyword | both | 42.4% | 40.3 to 44.6 | 41.6% | 39.1 to 44.2 |
+| sentences | 500 | keyword | keyword | 36.1% | 34.1 to 38.0 | 35.3% | 33.1 to 37.4 |
+| sentences | 500 | embedding | embedding | 53.9% | 51.6 to 56.2 | 53.8% | 51.4 to 56.4 |
+| **sentences** | **500** | **keyword** | **embedding** | **54.9%** | 52.7 to 57.2 | 54.8% | 52.3 to 57.4 |
+| sentences | 500 | keyword | both | 47.9% | 45.9 to 49.9 | 47.5% | 45.3 to 49.7 |
+| sentences | 1,000 | keyword | keyword | 36.3% | 34.4 to 38.2 | 35.9% | 33.9 to 38.0 |
+| sentences | 1,000 | embedding | embedding | 46.7% | 44.6 to 48.9 | 46.8% | 44.4 to 49.2 |
+| sentences | 1,000 | keyword | embedding | 46.7% | 44.6 to 48.9 | 46.8% | 44.5 to 49.2 |
+| sentences | 1,000 | keyword | both | 46.1% | 43.9 to 48.2 | 45.7% | 43.4 to 48.0 |
+
+The keyword/keyword and embedding/embedding rows repeat the stage 2 numbers
+exactly, which checks the new runner against the old one.
+
+### Differences in recall, same questions, with 95% intervals
+
+The best setup (sentences 500, keyword finds, embedding inside) against the same
+search with each other cutting:
+
+| Against | Gap | 95% interval | |
+|---|---|---|---|
+| fixed 500 | +2.6 | +1.1 to +4.1 | more than chance |
+| fixed 250 | +5.5 | +3.9 to +7.3 | more than chance |
+| sentences 1,000 | +8.1 | +6.3 to +9.9 | more than chance |
+| sentences 250 | +8.6 | +6.9 to +10.1 | more than chance |
+| fixed 1,000 | +9.9 | +8.2 to +11.6 | more than chance |
+
+At sentences 500, each kind of search against the next best:
+
+| First | Second | Gap | 95% interval | |
+|---|---|---|---|---|
+| keyword finds, embedding inside | embedding finds, embedding inside | +1.0 | +0.4 to +1.7 | more than chance |
+| embedding finds, embedding inside | keyword finds, both inside | +6.0 | +4.4 to +7.4 | more than chance |
+| keyword finds, both inside | keyword finds, keyword inside | +11.9 | +10.5 to +13.3 | more than chance |
+
+### Combining by place does not help here
+
+Combining the two rankings inside the contract scored 47.9%, seven points *below*
+embedding search alone. Checked whether a smaller say for keyword search helps
+(sentences 500, keyword finds the contract; the weight multiplies the keyword
+ranking's points):
+
+| Keyword weight | Recall | Gap against embedding alone | 95% interval | |
+|---|---|---|---|---|
+| 0 (embedding alone) | 54.9% | | | |
+| 0.1 | 54.8% | -0.1 | -0.7 to +0.5 | may be chance |
+| 0.25 | 54.3% | -0.6 | -1.5 to +0.3 | may be chance |
+| 0.5 | 52.0% | -2.9 | -4.0 to -1.7 | more than chance |
+| 1 (equal say) | 47.9% | -6.9 | -8.3 to -5.5 | more than chance |
+
+No weight beats embedding alone. Keyword search is too far behind inside a
+contract (36% against 55%) for its vote to add anything; an equal vote drags the
+result down. At size 1,000, where the two are closer, combining is level with
+embedding alone (46.1% against 44.9% and 46.7%).
+
+The combination that does help is a division of labour: keyword search finds
+the contract (it reads company names exactly), embedding search finds the place.
+
+### What can and cannot be said
+
+- Sentence cutting at 500 is better than fixed cutting at 500 for this search:
+  +2.6, interval +1.1 to +4.1. The stage 2 question is settled.
+- 500 is better than 250 and 1,000 for this search.
+- Letting keyword search find the contract is better than letting embedding
+  search do it, by a small but real +1.0.
+- Many comparisons were made (12 intervals above). At 95% each, one in twenty
+  would exclude zero by luck alone, so the +1.0 result deserves the least trust.
+  The others are several times wider than their intervals need.
+- The weighted combining was tried after seeing that equal combining lost. It
+  found nothing, so it adds no risk of a flattering choice.
+
+**Leading setup going into reranking:** sentences, 500, keyword finds the
+contract, embedding searches inside. 54.9% recall (52.7 to 57.2), 54.8% hit rate.
+Not yet committed as the final choice: the reranker comes first.
+
+**Tests:** 99 pass with numpy installed; without numpy 80 pass and 19 are
+skipped. One test fixture was corrected while writing: its made-up second
+contract shared words with the question, so keyword search rightly picked it;
+the fixture was wrong, not the code.
+
+**Not done:** reranking; committing the final choice; any run on the test
+contracts; reading ten misses; the decision record.

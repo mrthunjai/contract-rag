@@ -4,7 +4,7 @@ Retrieval over public commercial contracts, with every design choice backed by a
 measurement on contracts that were never used for tuning. An MCP server will sit on
 top so any AI assistant can use it.
 
-**Status:** stages 1 and 2 of 6 are built: data, scorer, two ways of cutting contracts into passages, keyword search and embedding search, all measured on the tuning contracts (`docs/log.md` has the tables). No method has been chosen and nothing has been run on the test contracts.
+**Status:** stages 1 and 2 of 6 are built: data, scorer, two ways of cutting contracts into passages, keyword search and embedding search, all measured on the tuning contracts (`docs/log.md` has the tables). Stage 3 is under way: intervals and combining are measured, reranking is not. No setup has been committed as the choice and nothing has been run on the test contracts.
 
 ## Get the data
 
@@ -70,6 +70,12 @@ into `models/` and saves the passage vectors under `cache/` (about 730 MB). It
 takes roughly 20 minutes on an Apple-silicon laptop; later runs reuse the saved
 vectors.
 
+Then, to compare complete setups with intervals (about four minutes):
+
+```bash
+.venv/bin/python -m contract_search.choose
+```
+
 ## Layout
 
 - `contract_search/data.py`: loads the questions and the contract text.
@@ -81,6 +87,9 @@ vectors.
 - `contract_search/keyword.py`: keyword search (BM25), written from scratch.
 - `contract_search/embedding.py`: embedding search with a small open model.
 - `contract_search/compare.py`: measures cutting and search choices on the tuning contracts.
+- `contract_search/intervals.py`: 95% intervals, by redrawing whole contracts.
+- `contract_search/combine.py`: combines two rankings into one.
+- `contract_search/choose.py`: compares complete two-step setups on the tuning contracts, with intervals.
 - `tests/`: checks that run on a tiny made-up data folder.
 - `docs/log.md`: dated log of what was tried, the numbers and the decisions.
 
