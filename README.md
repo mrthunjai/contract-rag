@@ -4,7 +4,7 @@ Retrieval over public commercial contracts, with every design choice backed by a
 measurement on contracts that were never used for tuning. An MCP server will sit on
 top so any AI assistant can use it.
 
-**Status:** stage 1 of 6 (data and scorer) is built. Stage 2 is half built: two ways of cutting contracts into passages and a keyword search exist and are measured on the tuning contracts; embedding search is not written. Nothing has been run on the test contracts.
+**Status:** stages 1 and 2 of 6 are built: data, scorer, two ways of cutting contracts into passages, keyword search and embedding search, all measured on the tuning contracts (`docs/log.md` has the tables). No method has been chosen and nothing has been run on the test contracts.
 
 ## Get the data
 
@@ -43,10 +43,32 @@ python3 -m contract_search.baseline
 ```
 
 ```bash
-python3 -m contract_search.compare
+python3 -m contract_search.compare --search keyword
 ```
 
 The last one takes about six minutes.
+
+### Embedding search
+
+Embedding search needs two packages and a model. Install them into a folder
+inside the project so nothing else on the machine changes:
+
+```bash
+python3 -m venv .venv
+```
+
+```bash
+.venv/bin/python -m pip install sentence-transformers numpy
+```
+
+```bash
+.venv/bin/python -m contract_search.compare --search embedding
+```
+
+The first run downloads the model (BAAI/bge-small-en-v1.5, 133 MB, MIT licence)
+into `models/` and saves the passage vectors under `cache/` (about 730 MB). It
+takes roughly 20 minutes on an Apple-silicon laptop; later runs reuse the saved
+vectors.
 
 ## Layout
 
@@ -57,6 +79,7 @@ The last one takes about six minutes.
 - `contract_search/baseline.py`: the random baseline every retriever must beat.
 - `contract_search/passages.py`: two ways of cutting a contract into passages.
 - `contract_search/keyword.py`: keyword search (BM25), written from scratch.
+- `contract_search/embedding.py`: embedding search with a small open model.
 - `contract_search/compare.py`: measures cutting and search choices on the tuning contracts.
 - `tests/`: checks that run on a tiny made-up data folder.
 - `docs/log.md`: dated log of what was tried, the numbers and the decisions.

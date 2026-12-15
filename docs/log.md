@@ -236,7 +236,7 @@ row, so every row was judged on the same amount of text.
   are **not settled**. There are no intervals yet, so a gap of two or three points
   may be chance.
 - Results differ a lot by question type. With sentences / 500 inside the right
-  contract: "renewal term" 80%, "governing law" 54%, "non-compete" 16%, "most
+  contract: "renewal term" 80%, "governing law" 54%, "non-compete" 19%, "most
   favored nation" 0% (21 questions). Keyword search fails when the contract uses
   different words from the question. That is what embedding search is for.
 
@@ -251,3 +251,109 @@ another way to separate them. This must be said wherever the number is quoted.
 **Not done:** embedding search; intervals; tuning of K1, B or the overlap; any run
 on the test contracts. One speed check ran 20 searches on the first 20 questions in
 file order without scoring them or reading their answers.
+
+## 2026-12-15: stage 2, second half: embedding search
+
+**Installed** (first dependencies of the project), into `.venv/` inside the project:
+sentence-transformers 6.3.0, torch 2.15.0, numpy 2.5.5. Why: an embedding model
+cannot reasonably be written from scratch. Keyword search still runs with nothing
+installed.
+
+**Model:** BAAI/bge-small-en-v1.5, version `5c38ec7c` (pinned in `embedding.py`).
+MIT licence, 33 million parameters, 133 MB, 384 numbers per text, reads at most 512
+tokens. Chosen because it is small enough to run on a laptop, widely used, and
+reads passages of every size tried here whole: in a sample of 2,326 passages at
+sizes 500 and 1,000, none was over 512 tokens. Its model card says to put the
+instruction "Represent this sentence for searching relevant passages: " in front
+of questions and nothing in front of passages, and that is what the code does. No
+other model and no other instruction has been tried.
+
+**Built:** `embedding.py` (the model, saved passage vectors, and the search) and a
+`--search embedding` option in `compare.py`.
+
+### Result
+
+`.venv/bin/python -m contract_search.compare --search embedding`, tuning questions
+(2,818 questions, 323 contracts), searching 462 contracts, model on the laptop's
+graphics chip. 24 minutes, almost all of it turning 473,223 passages into vectors.
+Each cell is recall / hit rate.
+
+| Cutting | Size | at 1,000 | at 2,000 | at 5,000 |
+|---|---|---|---|---|
+| **All contracts, one step** | | | | |
+| fixed | 250 | 5.0% / 3.3% | 8.8% / 6.6% | 15.8% / 13.2% |
+| fixed | 500 | 5.7% / 5.1% | 10.8% / 9.8% | 20.4% / 19.1% |
+| fixed | 1,000 | 3.1% / 3.0% | 9.1% / 8.7% | 22.0% / 21.1% |
+| sentences | 250 | 4.5% / 3.8% | 7.6% / 6.5% | 12.9% / 11.3% |
+| sentences | 500 | 5.4% / 4.5% | 11.1% / 10.2% | 20.0% / 18.8% |
+| sentences | 1,000 | 3.4% / 3.0% | 9.8% / 9.2% | 22.2% / 21.8% |
+| **All contracts, two steps** | | | | |
+| fixed | 250 | 39.1% / 37.5% | 49.1% / 48.7% | 62.2% / 63.4% |
+| fixed | 500 | 40.7% / 40.3% | 51.6% / 52.3% | 65.8% / 67.0% |
+| fixed | 1,000 | 31.9% / 31.7% | 44.8% / 45.0% | 60.9% / 61.5% |
+| sentences | 250 | 37.5% / 35.7% | 45.8% / 44.1% | 58.9% / 58.6% |
+| sentences | 500 | 41.6% / 40.2% | 53.9% / 53.8% | 67.8% / 68.4% |
+| sentences | 1,000 | 33.9% / 33.0% | 46.7% / 46.8% | 63.3% / 63.4% |
+| **Right contract, whole question** | | | | |
+| fixed | 250 | 6.7% / 4.8% | 14.0% / 11.4% | 30.1% / 27.9% |
+| fixed | 500 | 6.3% / 5.6% | 14.4% / 13.1% | 31.8% / 30.8% |
+| fixed | 1,000 | 3.1% / 3.1% | 10.3% / 9.8% | 29.6% / 29.0% |
+| sentences | 250 | 6.7% / 5.7% | 13.9% / 12.0% | 30.5% / 29.0% |
+| sentences | 500 | 6.4% / 5.4% | 15.5% / 14.8% | 33.3% / 32.0% |
+| sentences | 1,000 | 3.6% / 3.2% | 11.4% / 10.7% | 30.4% / 30.1% |
+| **Right contract, question only** (the ceiling for two steps) | | | | |
+| fixed | 250 | 40.8% / 39.2% | 51.2% / 50.9% | 64.9% / 66.3% |
+| fixed | 500 | 41.6% / 41.4% | 52.9% / 53.7% | 67.5% / 68.8% |
+| fixed | 1,000 | 32.7% / 32.5% | 45.8% / 46.1% | 62.3% / 63.1% |
+| sentences | 250 | 39.9% / 38.0% | 48.9% / 47.3% | 63.0% / 62.8% |
+| sentences | 500 | 42.9% / 41.5% | 55.4% / 55.3% | 69.7% / 70.3% |
+| sentences | 1,000 | 34.6% / 33.7% | 47.7% / 47.8% | 64.7% / 64.9% |
+
+Every row kept 2,000 characters on average at the 2,000 budget.
+
+### Keyword against embedding, two steps, recall at 2,000
+
+| Cutting | Size | Keyword | Embedding |
+|---|---|---|---|
+| fixed | 250 | 32.2% | 49.1% |
+| fixed | 500 | 38.7% | 51.6% |
+| fixed | 1,000 | 37.9% | 44.8% |
+| sentences | 250 | 30.4% | 45.8% |
+| sentences | 500 | 36.1% | 53.9% |
+| sentences | 1,000 | 36.3% | 46.7% |
+
+### What can and cannot be said
+
+- Embedding search is ahead of keyword search in all six rows, by 7 to 18 points.
+  The same holds at the 1,000 and 5,000 budgets.
+- The whole-question problem is the same for embedding search: one step reaches
+  only 11%. The contract's name in the question hurts both kinds of search.
+- For embedding search, size 500 is ahead of 250 and well ahead of 1,000. For
+  keyword search 500 and 1,000 were level. The best size depends on the search.
+- Fixed against sentences at size 500 (51.6% against 53.9%) is still not settled:
+  no intervals yet. Keyword search leaned the other way (38.7% against 36.1%).
+- Finding the contract: keyword search picks the right contract for 99.1% of tuning
+  questions, embedding search for 97.5%. That is why embedding two-step sits 1.5
+  points under its ceiling (53.9% against 55.4%) and keyword only 0.4. Company
+  names are exact words, which is what keyword search is good at.
+- By question type (sentences / 500, right contract, question only), embedding is
+  ahead on 27 of 35 wordings. Largest gains: "What licenses are granted" 11% to
+  55%, "duration of any warranties" 5% to 43%, "anti-assignment clause" 36% to 72%.
+  "Most favored nation" moves from 0% to 12%. Keyword search is ahead on 8,
+  including "right of first refusal" 43% against 20% and "minimum commitment" 33%
+  against 18% (and "unlimited or all-you-can-eat license" 68% against 24%, on only
+  9 questions). The two fail on different questions, which is the reason to try
+  combining them in stage 3.
+
+**Stage 2 is done:** a tuning-contract table exists for both ways of cutting and
+both kinds of search, at equal retrieved text.
+
+**Tests:** 73 pass with numpy installed; without numpy 63 pass and the 10
+embedding tests are skipped.
+
+**Not done:** intervals; combining; reranking; choosing a configuration; any run on
+the test contracts. Only one embedding model and one question instruction were
+tried. K1, B and the overlap are untuned. Results on the laptop's graphics chip
+may differ in the last decimal from a run on another machine. One speed check
+embedded passages from 12 contracts picked without regard to the split, without
+scoring anything.

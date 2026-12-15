@@ -1,10 +1,12 @@
 """Compare ways of cutting and searching, on the tuning contracts only.
 
-    python3 -m contract_search.compare
+    python3 -m contract_search.compare --search keyword
+    python3 -m contract_search.compare --search embedding
 
 For each way of cutting (method and size limit) every contract is cut into
-passages, the passages are indexed for keyword search, and every tuning
-question is searched four ways.
+passages, the passages are prepared for keyword or embedding search, and
+every tuning question is searched four ways. Embedding search needs the
+packages listed in README.md and saves its passage vectors under cache/.
 
 Every question in this benchmark has two parts: "Consider the <name of the
 contract>; <the actual question>". The name is what tells you which contract
@@ -48,6 +50,8 @@ from contract_search.scoring import (
 )
 from contract_search.split import contracts_in, load_test_contracts, split_questions
 
+SEARCHES = ("keyword", "embedding")
+
 SCOPES = (
     "All contracts, one step",
     "All contracts, two steps",
@@ -76,7 +80,13 @@ class Corpus:
     """Every contract cut into passages, in contract order, ready to search."""
 
     def __init__(
-        self, corpus_dir: Path, contracts: list[str], method: str, size: int
+        self,
+        corpus_dir: Path,
+        contracts: list[str],
+        method: str,
+        size: int,
+        search: str = "keyword",
+        cache_dir: Path = Path("cache"),
     ) -> None:
         self.passages: list[Span] = []
         self.ranges: dict[str, tuple[int, int]] = {}
@@ -88,7 +98,19 @@ class Corpus:
                 self.passages.append(Span(contract, start, end))
                 texts.append(text[start:end])
             self.ranges[contract] = (first, len(self.passages))
-        self.index = KeywordIndex(texts)
+        if search == "keyword":
+            self.index = KeywordIndex(texts)
+        elif search == "embedding":
+            # Imported here so that keyword search runs with nothing installed.
+            from contract_search import embedding
+
+            model = embedding.Model()
+            vectors = embedding.passage_vectors(
+                texts, model.passages, cache_dir / f"{method}-{size}.npz"
+            )
+            self.index = embedding.EmbeddingIndex(vectors, model.queries)
+        else:
+            raise ValueError(f"unknown search: {search!r}")
 
     def _inside(self, query: str, contract: str) -> list[tuple[int, float]]:
         first, last = self.ranges[contract]
@@ -114,11 +136,17 @@ class Corpus:
         return [self.passages[number] for number, _ in found]
 
 
-def run_one(data: Path, subset: str, method: str, size: int) -> list[Row]:
-    """Measure one way of cutting, in both scopes, at every budget."""
+def run_one(data: Path, subset: str, method: str, size: int, search: str) -> list[Row]:
+    """Measure one way of cutting, in every scope, at every budget."""
     questions = load_questions(data / "benchmarks" / f"{subset}.json")
     tuning, _ = split_questions(questions, load_test_contracts())
-    corpus = Corpus(data / "corpus", contracts_in(questions), method, size)
+    corpus = Corpus(data / "corpus", contracts_in(questions), method, size, search)
+    if search == "embedding":
+        corpus.index.prepare(
+            text
+            for question in tuning
+            for text in (question.query, split_query(question.query)[1])
+        )
 
     rows = []
     for scope in SCOPES:
@@ -147,13 +175,15 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--data", type=Path, default=Path("data"))
     parser.add_argument("--subset", default="cuad")
+    parser.add_argument("--search", choices=SEARCHES, default="keyword")
     parser.add_argument("--workers", type=int, default=3)
     args = parser.parse_args()
 
     questions = load_questions(args.data / "benchmarks" / f"{args.subset}.json")
     tuning, _ = split_questions(questions, load_test_contracts())
     print(
-        f"Keyword search, tuning questions only: {len(tuning):,} questions about "
+        f"{args.search.capitalize()} search, tuning questions only: "
+        f"{len(tuning):,} questions about "
         f"{len(contracts_in(tuning)):,} contracts; searching "
         f"{len(contracts_in(questions)):,} contracts"
     )
@@ -163,12 +193,19 @@ def main() -> None:
     print()
 
     configs = [(method, size) for method in METHODS for size in SIZES]
-    with ProcessPoolExecutor(max_workers=args.workers) as pool:
-        futures = [
-            pool.submit(run_one, args.data, args.subset, method, size)
+    if args.search == "keyword":
+        with ProcessPoolExecutor(max_workers=args.workers) as pool:
+            futures = [
+                pool.submit(run_one, args.data, args.subset, method, size, args.search)
+                for method, size in configs
+            ]
+            results = [future.result() for future in futures]
+    else:
+        # One at a time: the embedding model already uses the whole machine.
+        results = [
+            run_one(args.data, args.subset, method, size, args.search)
             for method, size in configs
         ]
-        results = [future.result() for future in futures]
 
     header = f"{'Cutting':<11}{'Size':>6}{'Passages':>10}"
     for budget in BUDGETS:
