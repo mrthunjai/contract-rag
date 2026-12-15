@@ -1,7 +1,8 @@
-"""Stage 4: have a model answer questions, and grade the answers. Tuning contracts only.
+"""Stage 4: have a model answer questions, and grade the answers.
 
     .venv/bin/python -m contract_search.answer_run --arms pilot --answerable 10
     .venv/bin/python -m contract_search.answer_run --arms tuning --answerable 500
+    .venv/bin/python -m contract_search.answer_run --split test --arms test
 
 Each "arm" is one model, one effort setting and one amount of contract text.
 For every question the chosen search (chosen.py) finds the contract and ranks
@@ -20,9 +21,16 @@ The arms run side by side, one thread each. Inside an arm the questions go one
 at a time, contract by contract, so that a whole contract sent once is re-read
 from the cache by the questions that follow.
 
+`--split test` is the one honest measurement and is meant to run once: every
+test contract, every question, at the settings in chosen_answers.py and with
+the whole contract. It refuses to start if anything is uncommitted (so the
+choice is on record first) or if a test result already exists, and it writes
+the result, with the commit it ran from, to results/answers_test.json. Without
+`--split test` only tuning contracts are used.
+
 THIS SPENDS MONEY: every new call is billed to the signed-in organization.
-Calls already made are read back from cache/answers/calls.jsonl for free.
-The test contracts are never used here.
+Calls already made are read back from cache/answers/calls.jsonl for free, so a
+run that stops part-way picks up where it left off.
 """
 
 from __future__ import annotations
@@ -30,13 +38,15 @@ from __future__ import annotations
 import argparse
 import json
 import random
+import subprocess
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from collections.abc import Sequence
 from dataclasses import asdict, dataclass
+from datetime import datetime, timezone
 from pathlib import Path
 
-from contract_search import chosen
+from contract_search import chosen, chosen_answers
 from contract_search.answer_table import (
     Graded,
     Range,
@@ -81,8 +91,15 @@ ARMS = {
         *[(SONNET, "low", size) for size in (*SIZES, WHOLE)],
         *[(HAIKU, "low", size) for size in (*SIZES, WHOLE)],
     ],
+    # The one run on the test contracts: the chosen size and the whole contract.
+    "test": [
+        (model, chosen_answers.EFFORT, size)
+        for model in (chosen_answers.MAIN_MODEL, chosen_answers.SECOND_MODEL)
+        for size in (chosen_answers.SIZE, WHOLE)
+    ],
 }
-MAIN_MODEL = SONNET
+MAIN_MODEL = chosen_answers.MAIN_MODEL
+TEST_RESULT = Path("results/answers_test.json")
 # The client retries a failed call this many times, waiting longer each time,
 # before the run stops. Calls already made are kept, so a stopped run resumes.
 RETRIES = 8
@@ -95,6 +112,37 @@ class Item:
     query: str
     contract: str
     marked: tuple[tuple[int, int], ...]  # empty when the contract has no such clause
+
+
+def test_refusal(split: str, arms: str, result_exists: bool, uncommitted: str) -> str | None:
+    """Why this run must not start, or None if it may.
+
+    `uncommitted` is the output of `git status --porcelain`: empty when
+    everything is committed.
+    """
+    if split != "test":
+        if arms == "test":
+            return "The test arms are only for --split test."
+        return None
+    if arms != "test":
+        return "The test contracts are answered with --arms test only."
+    if result_exists:
+        return (
+            f"{TEST_RESULT} already exists. The test contracts are answered once; "
+            "a second run would be a second look."
+        )
+    if uncommitted.strip():
+        return (
+            "There are uncommitted changes. Commit the chosen settings first, so "
+            "the record shows they were fixed before the test contracts were used."
+        )
+    return None
+
+
+def _git(*arguments: str) -> str:
+    return subprocess.run(
+        ["git", *arguments], capture_output=True, text=True, check=True
+    ).stdout.strip()
 
 
 def sample_contracts(questions: Sequence[Question], answerable: int, seed: int = SEED) -> list[str]:
@@ -150,10 +198,22 @@ def points(value: Range) -> str:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--arms", choices=sorted(ARMS), required=True)
-    parser.add_argument("--answerable", type=int, required=True)
+    parser.add_argument("--split", choices=("tuning", "test"), default="tuning")
+    parser.add_argument("--answerable", type=int, default=None)
     parser.add_argument("--data", type=Path, default=Path("data"))
     parser.add_argument("--out", type=Path, default=None)
     args = parser.parse_args()
+
+    on_test = args.split == "test"
+    reason = test_refusal(
+        args.split, args.arms, TEST_RESULT.exists(), _git("status", "--porcelain")
+    )
+    if reason:
+        raise SystemExit(reason)
+    if not on_test and args.answerable is None:
+        raise SystemExit("--answerable is needed on the tuning contracts.")
+    if on_test and (args.answerable is not None or args.out is not None):
+        raise SystemExit("The test run takes every question and saves to its own file.")
 
     import anthropic
 
@@ -161,19 +221,27 @@ def main() -> None:
     from contract_search.rerank import Reranker
 
     questions = load_questions(args.data / "benchmarks" / "cuad.json")
-    tuning, _ = split_questions(questions, load_test_contracts())
+    test_contracts = load_test_contracts()
+    tuning, held_out = split_questions(questions, test_contracts)
     labels = load_labels(LABELS)
     agreement = check(labels, questions)
     if agreement.contracts_without_labels or agreement.asked_but_labelled_empty:
         raise SystemExit(f"the labels file disagrees with the benchmark: {agreement}")
 
-    contracts = sample_contracts(tuning, args.answerable)
-    if set(contracts) & load_test_contracts():
-        raise SystemExit("a test contract was drawn; refusing to run")
-    items = build_items(tuning, labels, contracts)
+    if on_test:
+        pool = held_out
+        contracts = sorted({question.contracts[0] for question in pool})
+        if set(contracts) - test_contracts:
+            raise SystemExit("a tuning contract is among the test questions; refusing to run")
+    else:
+        pool = tuning
+        contracts = sample_contracts(pool, args.answerable)
+        if set(contracts) & test_contracts:
+            raise SystemExit("a test contract was drawn; refusing to run")
+    items = build_items(pool, labels, contracts)
     with_answer = sum(bool(item.marked) for item in items)
     print(
-        f"Tuning contracts only. {len(contracts)} contracts, {len(items)} questions: "
+        f"{'TEST' if on_test else 'Tuning'} contracts only. {len(contracts)} contracts, {len(items)} questions: "
         f"{with_answer} with an answer, {len(items) - with_answer} without.",
         flush=True,
     )
@@ -349,21 +417,49 @@ def main() -> None:
                 label: list(value) for label, value in gaps_here.items() if value
             }
 
+    # The whole contract against each amount of excerpts, model by model: what
+    # the search costs in accuracy, and what it changes in refusals.
+    whole_gaps: dict[str, dict] = {}
+    for arm in arms:
+        model, effort, size = arm
+        whole = (model, effort, WHOLE)
+        if size == WHOLE or whole not in graded_by_arm:
+            continue
+        gaps_here = gap(graded_by_arm[whole], graded_by_arm[arm])
+        if not whole_gaps:
+            print()
+            print("Whole contract minus excerpts, question by question, in points:")
+        shown_gaps = " | ".join(
+            f"{label} {points(value)}" for label, value in gaps_here.items() if value
+        )
+        print(f"  {model.removeprefix('claude-')}, {size:,} characters: {shown_gaps}")
+        whole_gaps[f"{model}|{size}"] = {
+            label: list(value) for label, value in gaps_here.items() if value
+        }
+
     new_calls = sum(asker.new_calls for asker in askers.values())
     print()
     print(
         f"All arms at list prices: ${total_cost:.2f}. New calls made in this run: {new_calls} "
         "(calls read back from the saved file cost nothing)."
     )
-    out = args.out or Path("cache") / f"answers_{args.arms}_{args.answerable}.json"
+    if on_test:
+        out = TEST_RESULT
+    else:
+        out = args.out or Path("cache") / f"answers_{args.arms}_{args.answerable}.json"
     out.parent.mkdir(parents=True, exist_ok=True)
     with open(out, "w", encoding="utf-8") as handle:
         json.dump(
             {
+                "split": args.split,
+                "run_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+                "commit": _git("rev-parse", "HEAD"),
+                "uncommitted_changes": bool(_git("status", "--porcelain")),
                 "arms": results,
                 "contracts": contracts,
                 "choice": choice,
                 "main_minus_other": model_gaps,
+                "whole_minus_excerpts": whole_gaps,
             },
             handle,
             ensure_ascii=False,

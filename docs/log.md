@@ -1232,3 +1232,96 @@ by question (`gap` in `answer_table.py`, with tests).
 
 **Spent on model calls so far:** about $14.72 at list prices ($7.75 + $0.11 +
 $6.86), all on tuning contracts.
+
+## 2026-12-15: the full tuning comparison, and the size chosen
+
+`.venv/bin/python -m contract_search.answer_run --arms tuning --answerable 500`,
+run from commit `3921e6c`. 54 tuning contracts, 992 questions (506 with an answer,
+486 without), 6,728 new calls, 48 min 43 s, about **$25.72 new spend** ($32.68 for
+all eight rows, of which $6.96 was already paid). Step 1 found the right contract
+for all 992. Effort low and thinking off on every row.
+
+| Model, contract text | Correct | Right place | Wrong refusal | Made up | Tokens read | Cost per question | With no cache |
+|---|---|---|---|---|---|---|---|
+| Sonnet, 2,000 characters | 49.8% [45.1, 55.2] | 67.2% | 27.1% [23.7, 30.5] | 8.4% [6.3, 10.6] | 1,368 | $0.0045 | same |
+| Sonnet, 5,000 characters | 56.1% [51.0, 61.9] | 74.5% | 19.8% [16.2, 23.0] | 11.9% [9.0, 14.9] | 2,436 | $0.0068 | same |
+| Sonnet, 12,000 characters | 61.5% [56.6, 67.0] | 78.1% | 16.8% [13.7, 19.7] | 12.3% [9.2, 15.5] | 4,920 | $0.0120 | same |
+| Sonnet, whole contract | 67.8% [62.5, 73.1] | 83.4% | 12.8% [10.1, 15.6] | 15.0% [11.8, 18.4] | 23,203 | $0.0080 | $0.0489 |
+| Haiku, 2,000 characters | 47.6% [42.9, 53.0] | 63.6% | 32.4% [28.8, 36.1] | 8.0% [5.7, 10.5] | 1,368 | $0.0002 | same |
+| Haiku, 5,000 characters | 50.6% [46.1, 55.8] | 67.6% | 28.3% [24.9, 31.8] | 9.3% [6.8, 11.9] | 2,436 | $0.0004 | same |
+| Haiku, 12,000 characters | 55.9% [51.0, 61.1] | 71.3% | 25.5% [22.1, 29.1] | 11.3% [8.1, 14.7] | 4,920 | $0.0006 | same |
+| Haiku, whole contract | 63.4% [59.3, 67.9] | 77.9% | 17.2% [14.1, 20.5] | 17.9% [14.5, 21.4] | 23,203 | $0.0005 | $0.0024 |
+
+Unreadable (all of them replies that ran past the 1,000-token answer allowance):
+Sonnet 0, 2, 4, 4 down the rows; Haiku 0, 2, 2, 1. Quotes not found word for word:
+Sonnet at most 17 of 1,487; Haiku 83 of 1,507 with the whole contract.
+
+**The size choice (the rule, on Sonnet, against 12,000 characters, question by
+question):** 2,000 is 11.7 points lower [-14.2, -8.9]; 5,000 is 5.3 points lower
+[-7.7, -2.9]. Both are below by more than chance. **Chosen: 12,000 characters**,
+recorded in `contract_search/chosen_answers.py`.
+
+**The whole contract against 12,000 characters (Sonnet, question by question):**
+correct +6.3 points [+3.1, +9.6], wrong refusal -4.0 [-5.9, -2.0], made up +2.7
+[+0.6, +4.8]. Seeing everything finds more and refuses less, and also says found
+a little more often where the lawyers labelled nothing. Haiku shows the same
+pattern, larger: +7.5, -8.3, +6.6.
+
+**What the search costs in accuracy.** At 12,000 characters the model reads about
+a fifth of the tokens of the whole contract and is 6.3 points less often correct.
+Of the 506 questions with an answer at 12,000 characters: 311 correct, 106 wrong
+text (84 of them quoted some of the marked text but under half, 22 quoted none),
+85 wrong refusals, 4 unreadable.
+
+**The accuracy-for-cost trade, and it depends on caching.**
+
+- Sent fresh every time, the whole contract costs $0.0489 a question on Sonnet,
+  four times the 12,000-character prompt ($0.0120), for 6.3 more points correct.
+- Here the questions about one contract were asked back to back (18.4 per contract
+  on average), so 926 of 992 calls re-read the contract from the cache at a
+  twentieth of the price, and the whole contract came out **cheaper** than 12,000
+  characters: $0.0080 against $0.0120.
+- From these token counts the whole contract becomes the cheaper choice at about
+  8 questions per contract inside the cache's five minutes. Below that, the search
+  is cheaper; above it, the search costs more and answers worse.
+- So the search earns its place when questions about a contract come one at a
+  time, far apart, or across many contracts. For reviewing one contract with a
+  list of questions, sending the whole contract with caching wins on both counts.
+
+**Sonnet against Haiku (Sonnet minus Haiku, points):**
+
+| Contract text | Correct | Wrong refusal | Made up |
+|---|---|---|---|
+| 2,000 characters | +2.2 [-0.2, +4.6] | -5.3 [-7.6, -3.1] | +0.4 [-1.7, +2.5] |
+| 5,000 characters | +5.5 [+2.8, +8.5] | -8.5 [-11.8, -5.7] | +2.7 [-0.4, +5.6] |
+| 12,000 characters | +5.5 [+2.8, +8.3] | -8.7 [-11.4, -6.1] | +1.0 [-1.8, +3.9] |
+| Whole contract | +4.3 [+0.9, +7.9] | -4.3 [-6.9, -2.1] | -2.9 [-5.5, -0.2] |
+
+Sonnet is correct about 5 points more often at 5,000 characters and above, by more
+than chance, because Haiku wrongly refuses more. Haiku costs a twentieth as much:
+at 12,000 characters, $0.0006 a question against $0.0120. Haiku with the whole
+contract (63.4% correct, $0.0005 cached, $0.0024 fresh) is level with Sonnet at
+12,000 characters (61.5%, $0.0120) at a fifth of the price even uncached, though
+it says found more often where nothing is labelled (17.9% against 12.3%) and 5.5%
+of its quotes are not word for word.
+
+**Made-up rises with more text** on both models (Sonnet 8.4% at 2,000 to 15.0%
+with the whole contract): the more of the contract the model sees, the more often
+it finds a related clause the lawyers filed under a different clause type.
+
+**The test run, prepared and not started.** `answer_run --split test --arms test`
+asks every test question (139 contracts, 2,415 questions, 1,224 with an answer) at
+12,000 characters and with the whole contract, on both models. It refuses to start
+with uncommitted changes or if `results/answers_test.json` exists; both refusals
+were checked from the command line. Estimated cost from the tuning rates: about
+$53 (Sonnet about $50, Haiku about $3), about two hours.
+
+The runner also prints the whole contract minus each amount of excerpts, model by
+model, so the test run reports that comparison itself. Checked by replaying the
+992 tuning questions from saved calls (0 new calls, exit 0): every rate matched
+the paid run, and Sonnet's whole contract minus 12,000 characters came out as
+above (+6.3 [+3.1, +9.6] correct).
+
+**Spent on model calls so far:** about $40.44 at list prices, all on tuning
+contracts.
+

@@ -142,6 +142,11 @@ is about 338,000 characters, which fits, so nothing is dropped.
    test contracts. The size, the instructions and the model settings are committed
    before that run.
 
+**Chosen 15 December 2026: 12,000 characters.** On 992 tuning questions, Sonnet's
+correct rate at 5,000 characters was 5.3 points below 12,000 [-7.7, -2.9] and at
+2,000 characters 11.7 points below [-14.2, -8.9], both by more than chance. The
+choice, the models and the effort setting are in `contract_search/chosen_answers.py`.
+
 ## The questions with no answer
 
 The benchmark holds only questions that have an answer. Questions without one come

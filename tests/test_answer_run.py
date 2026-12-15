@@ -2,7 +2,17 @@
 
 import unittest
 
-from contract_search.answer_run import ARMS, MAIN_MODEL, arm_name, build_items, percent, points, sample_contracts
+from contract_search import chosen_answers
+from contract_search.answer_run import (
+    ARMS,
+    MAIN_MODEL,
+    arm_name,
+    build_items,
+    percent,
+    points,
+    sample_contracts,
+    test_refusal,
+)
 from contract_search.ask import SONNET
 from contract_search.data import Question, Span
 from contract_search.no_answer import COLUMN_QUESTIONS
@@ -80,6 +90,34 @@ class TuningArms(unittest.TestCase):
     def test_each_model_uses_one_effort_so_the_rows_are_comparable(self):
         for model in {model for model, _, _ in ARMS["tuning"]}:
             self.assertEqual(len({e for m, e, _ in ARMS["tuning"] if m == model}), 1)
+
+
+class TestRunGuard(unittest.TestCase):
+    def test_a_tuning_run_may_start_with_uncommitted_changes(self):
+        self.assertIsNone(test_refusal("tuning", "tuning", False, " M file.py"))
+        self.assertIsNone(test_refusal("tuning", "pilot", True, ""))
+
+    def test_the_test_run_may_start_only_clean_and_only_once(self):
+        self.assertIsNone(test_refusal("test", "test", False, ""))
+        self.assertIn("already exists", test_refusal("test", "test", True, ""))
+        self.assertIn("uncommitted", test_refusal("test", "test", False, " M file.py"))
+
+    def test_test_contracts_cannot_be_asked_with_tuning_arms_or_the_reverse(self):
+        self.assertIsNotNone(test_refusal("test", "tuning", False, ""))
+        self.assertIsNotNone(test_refusal("test", "pilot", False, ""))
+        self.assertIsNotNone(test_refusal("tuning", "test", False, ""))
+
+    def test_the_test_arms_are_the_chosen_size_and_the_whole_contract_for_both_models(self):
+        self.assertEqual(
+            ARMS["test"],
+            [
+                (chosen_answers.MAIN_MODEL, "low", chosen_answers.SIZE),
+                (chosen_answers.MAIN_MODEL, "low", WHOLE),
+                (chosen_answers.SECOND_MODEL, "low", chosen_answers.SIZE),
+                (chosen_answers.SECOND_MODEL, "low", WHOLE),
+            ],
+        )
+        self.assertEqual(chosen_answers.SIZE, 12_000)
 
 
 if __name__ == "__main__":
