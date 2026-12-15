@@ -1404,3 +1404,55 @@ would agree with the grading rule on the 227 wrong-text answers.
 
 **Spent on model calls in stage 4:** about $90.40 at list prices ($40.44 on tuning
 contracts, $49.96 on the test run).
+
+## 2026-12-16: was the answer in the text the model was shown?
+
+`answer_shown` repeats the search for the 1,224 test questions that have an
+answer and splits them by whether the 12,000 characters shown held at least half
+of the marked text (the stage 3 "hit"). No model calls. Exit 0. As a check, all
+1,224 rebuilt prompts were found among the saved calls, for both models.
+
+The excerpts held at least half of the marked text for 975 of 1,224 questions
+(79.7%), and on average 78.0% of the marked text.
+
+| Sonnet 5.5 | Questions | Correct | Wrong text | Wrong refusal | Unreadable |
+|---|---|---|---|---|---|
+| Answer in the excerpts, excerpts shown | 975 | 720 (73.8%) | 108 (11.1%) | 141 (14.5%) | 6 |
+| Answer in the excerpts, whole contract shown | 975 | 726 (74.5%) | 122 (12.5%) | 124 (12.7%) | 3 |
+| Answer dropped, excerpts shown | 249 | 8 (3.2%) | 119 (47.8%) | 121 (48.6%) | 1 |
+| Answer dropped, whole contract shown | 249 | 99 (39.8%) | 78 (31.3%) | 65 (26.1%) | 7 |
+
+| Haiku 5.5 | Questions | Correct | Wrong text | Wrong refusal | Unreadable |
+|---|---|---|---|---|---|
+| Answer in the excerpts, excerpts shown | 975 | 661 (67.8%) | 125 (12.8%) | 189 (19.4%) | 0 |
+| Answer in the excerpts, whole contract shown | 975 | 683 (70.1%) | 138 (14.2%) | 152 (15.6%) | 2 |
+| Answer dropped, excerpts shown | 249 | 7 (2.8%) | 106 (42.6%) | 135 (54.2%) | 1 |
+| Answer dropped, whole contract shown | 249 | 89 (35.7%) | 83 (33.3%) | 74 (29.7%) | 3 |
+
+**What it shows.** Where the search kept the answer, Sonnet did as well with
+excerpts as with the whole contract (720 against 726 of 975). The whole
+contract's lead of 97 correct answers comes almost entirely from the 249 questions
+where the search dropped the answer (8 against 99). So the 7.9 points are lost by
+the search, not by the model reading excerpts. The dropped questions are also
+harder in themselves: even with the whole contract Sonnet is correct on 39.8% of
+them, against 74.5% of the rest.
+
+The 8 answers graded correct although the excerpts held under half the marked
+text are the known weakness of the rule: a quote that appears in more than one
+place is credited to the place the labels mark.
+
+**Other figures worked out from the saved test result for the one-page write-up
+(`docs/context_budget.md`), no model calls:**
+
+- Test contracts are 36,275 characters at the median, 58,479 on average, 1,902 to
+  338,211. 17 of the 139 are 12,000 characters or shorter.
+- A contract is 20,281 tokens on average (one cache write per contract). Sonnet:
+  one whole-contract question that writes the cache costs $0.0533; from 7
+  questions on the same contract within the cache's lifetime the whole contract
+  costs less than excerpts ($0.0117 each). Haiku: from 10 questions.
+- Sonnet, questions with an answer: both setups correct 686, only the whole
+  contract 139, only the excerpts 42, neither 357.
+- Haiku with the whole contract minus Sonnet with 12,000 characters, question by
+  question: correct +3.6 [+1.0, +6.2], wrong refusal -2.9 [-5.3, -0.7], made up
+  +6.4 [+4.2, +8.5]. The pairing was noticed on tuning before the test run; this
+  interval was worked out after it and was not one of the planned comparisons.

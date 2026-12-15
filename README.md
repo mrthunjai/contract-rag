@@ -4,7 +4,11 @@ Retrieval over public commercial contracts, with every design choice backed by a
 measurement on contracts that were never used for tuning. An MCP server will sit on
 top so any AI assistant can use it.
 
-**Status:** stages 1 to 3 of 6 are done. Stages 1 and 2: data, scorer, two ways of cutting contracts into passages, keyword search and embedding search, all measured on the tuning contracts (`docs/log.md` has the tables). Stage 3: one setup was chosen on the tuning contracts, committed, and then scored once on the 139 test contracts. It found 63.9% of the marked text within 2,000 characters (95% interval 60.4 to 67.4; 1,224 questions). `docs/log.md` has the full table, `docs/decision_record.md` the choices and what was rejected on one page, and `docs/misses.md` ten failures and why each happened.
+**Status:** stages 1 to 4 of 6 are done. Stages 1 and 2: data, scorer, two ways of cutting contracts into passages, keyword search and embedding search, all measured on the tuning contracts (`docs/log.md` has the tables). Stage 3: one setup was chosen on the tuning contracts, committed, and then scored once on the 139 test contracts. It found 63.9% of the marked text within 2,000 characters (95% interval 60.4 to 67.4; 1,224 questions). `docs/log.md` has the full table, `docs/decision_record.md` the choices and what was rejected on one page, and `docs/misses.md` ten failures and why each happened.
+
+Stage 4: a model answers the question from the text the search returns, and each answer is graded by looking its quotes up in the contract. The grading rule and the prompt budget were written before any answer existed (`docs/answer_rule.md`), the amount of contract text was picked on tuning contracts, and the test contracts were answered once. On 1,224 questions with an answer and 1,191 whose contract has no such clause, Claude Sonnet 5.5 shown 12,000 characters of excerpts was correct on 59.5% (95% interval 56.1 to 62.9), wrongly refused 21.4% and reported a clause that is not labelled on 16.3%, at $0.0117 a question. Shown the whole contract it was correct on 67.4%, at $0.0523 a question sent fresh and $0.0079 with the contract cached. `docs/context_budget.md` has what is dropped and the trade of accuracy for cost on one page, with Claude Haiku 5.5 beside it.
+
+The contracts are public SEC filings, so the models may have seen them in training.
 
 ## Get the data
 
@@ -21,6 +25,15 @@ The data is not in this repository.
 
 Only the `cuad` part is used. The contract text must be the copy that ships with
 LegalBench-RAG: the answer offsets point into those exact files.
+
+Stage 4 also needs the original CUAD labels, to know which contracts have no
+clause of a given type. Download `master_clauses.csv` from the
+`theatticusproject/cuad` dataset on Hugging Face (CC BY 4.0; the numbers here
+used revision `a3c393f5d103fd0c516374e4fdff676c8176dcb1`) and put it at:
+
+```text
+data/cuad_labels/master_clauses.csv
+```
 
 ## Run
 
@@ -83,6 +96,37 @@ first run downloads cross-encoder/ms-marco-MiniLM-L6-v2, 91 MB, Apache 2.0):
 .venv/bin/python -m contract_search.rerank_compare
 ```
 
+### Answers from a model
+
+This part costs money: every new call is billed to your Anthropic account.
+Calls already made are saved under `cache/answers/` and are free to replay.
+Install the client and sign in (`ant auth login`, or set `ANTHROPIC_API_KEY`):
+
+```bash
+.venv/bin/python -m pip install anthropic==2.21.0
+```
+
+A first small run, 22 questions on one tuning contract (under $1):
+
+```bash
+.venv/bin/python -m contract_search.answer_run --arms pilot --answerable 10
+```
+
+The comparison that picks the amount of contract text (992 tuning questions,
+about $33 and 50 minutes):
+
+```bash
+.venv/bin/python -m contract_search.answer_run --arms tuning --answerable 500
+```
+
+The test run already happened and its result is in `results/answers_test.json`;
+the script refuses to run it again. To split that result by whether the search
+kept the answer (no model calls, about 15 minutes):
+
+```bash
+.venv/bin/python -m contract_search.answer_shown
+```
+
 ## Layout
 
 - `contract_search/data.py`: loads the questions and the contract text.
@@ -102,15 +146,27 @@ first run downloads cross-encoder/ms-marco-MiniLM-L6-v2, 91 MB, Apache 2.0):
 - `contract_search/chosen.py`: the one setup chosen on the tuning contracts.
 - `contract_search/final_run.py`: scores the four methods on the tuning contracts (a rehearsal) or, once, on the test contracts.
 - `results/test_run.json`: the one test-contract result, with the commit it ran from.
+- `contract_search/answers.py`: grades a model's reply by looking its quotes up in the contract.
+- `contract_search/no_answer.py`: draws the questions whose contract has no such clause, from the CUAD labels.
+- `contract_search/prompt.py`: the instructions, the reply's shape, and the excerpts the model is shown.
+- `contract_search/ask.py`: sends a question to a model and saves every call, so a rerun is free.
+- `contract_search/answer_table.py`: the rates with their intervals, and the rule that picks the amount of text.
+- `contract_search/answer_run.py`: runs the answers on tuning contracts or, once, on the test contracts.
+- `contract_search/chosen_answers.py`: the amount of text and the models chosen on the tuning contracts.
+- `contract_search/answer_shown.py`: splits a result by whether the excerpts held the answer.
+- `results/answers_test.json`: the one test-contract answer result, with every reply and the commit it ran from.
 - `tests/`: checks that run on a tiny made-up data folder.
 - `contract_search/misses.py`: shows ten randomly drawn tuning misses and where each went wrong.
 - `docs/log.md`: dated log of what was tried, the numbers and the decisions.
 - `docs/decision_record.md`: the chosen setup, the alternatives rejected and the limits, on one page.
 - `docs/misses.md`: ten misses explained, and the same breakdown across all misses.
+- `docs/answer_rule.md`: the grading rule and the prompt budget, written before any answer existed.
+- `docs/context_budget.md`: what is dropped when the text does not fit, and the trade of accuracy for cost, on one page.
 
 ## Data and attribution
 
 - **CUAD**, The Atticus Project, CC BY 4.0. 510 commercial contracts from public
   SEC filings, labelled by lawyers. https://www.atticusprojectai.org/cuad
+  The questions with no answer are built from its label file, `master_clauses.csv`.
 - **LegalBench-RAG**, ZeroEntropy, code under the MIT licence. Questions with the
   exact supporting text marked. https://github.com/zeroentropy-ai/legalbenchrag
