@@ -4,7 +4,7 @@ Retrieval over public commercial contracts, with every design choice backed by a
 measurement on contracts that were never used for tuning. An MCP server will sit on
 top so any AI assistant can use it.
 
-**Status:** stages 1 and 2 of 6 are built: data, scorer, two ways of cutting contracts into passages, keyword search and embedding search, all measured on the tuning contracts (`docs/log.md` has the tables). Stage 3 is nearly done: one setup was chosen on the tuning contracts, committed, and then scored once on the 139 test contracts. It found 63.9% of the marked text within 2,000 characters (95% interval 60.4 to 67.4; 1,224 questions). `docs/log.md` has the full table. Still to do in stage 3: reading ten misses and the one-page decision record.
+**Status:** stages 1 to 3 of 6 are done. Stages 1 and 2: data, scorer, two ways of cutting contracts into passages, keyword search and embedding search, all measured on the tuning contracts (`docs/log.md` has the tables). Stage 3: one setup was chosen on the tuning contracts, committed, and then scored once on the 139 test contracts. It found 63.9% of the marked text within 2,000 characters (95% interval 60.4 to 67.4; 1,224 questions). `docs/log.md` has the full table, `docs/decision_record.md` the choices and what was rejected on one page, and `docs/misses.md` ten failures and why each happened.
 
 ## Get the data
 
@@ -103,7 +103,10 @@ first run downloads cross-encoder/ms-marco-MiniLM-L6-v2, 91 MB, Apache 2.0):
 - `contract_search/final_run.py`: scores the four methods on the tuning contracts (a rehearsal) or, once, on the test contracts.
 - `results/test_run.json`: the one test-contract result, with the commit it ran from.
 - `tests/`: checks that run on a tiny made-up data folder.
+- `contract_search/misses.py`: shows ten randomly drawn tuning misses and where each went wrong.
 - `docs/log.md`: dated log of what was tried, the numbers and the decisions.
+- `docs/decision_record.md`: the chosen setup, the alternatives rejected and the limits, on one page.
+- `docs/misses.md`: ten misses explained, and the same breakdown across all misses.
 
 ## Data and attribution
 

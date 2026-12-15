@@ -844,3 +844,52 @@ time, this laptop): search 39 ms, reranking adds 609 ms.
 test run: done. The test table covers keyword, embedding, combined and reranked,
 with question counts, 95% intervals and reranker time per query: done. Ten misses
 explained: not done. One-page decision record: not done.
+
+## 2026-12-15: ten misses read, and the decision record
+
+`.venv/bin/python -m contract_search.misses` draws ten misses at random (seed 0)
+from the **tuning** questions and shows, for each, whether step 1 found the
+contract, where the first search and then the reranker placed every passage
+holding marked text, and what was returned first. The test contracts were not
+read. Full write-up: `docs/misses.md`.
+
+On the tuning questions the chosen setup misses 915 of 2,818 (under half the
+marked text found); 595 of those found none of it.
+
+| Cause, in the ten | Count |
+|---|---|
+| First search never brought the passage into the reranker's 25 | 5 |
+| Reranker read the right passage and left it outside the budget | 3 |
+| Near miss: main answer returned first, under half of all marked text | 2 |
+
+Step 1 found the right contract in all ten.
+
+The same split across all 915 misses (one-off check, first 25 passages of the
+first search against the marked text):
+
+| | Misses | Share |
+|---|---|---|
+| Under half the marked text in the first 25 | 558 | 61% |
+| ... none of it | 333 | 36% |
+| At least half in the first 25, but not inside the budget in the end | 357 | 39% |
+
+- At least half the marked text is in the first 25 passages for 80.2% of all
+  tuning questions. That is the ceiling for any reranker at depth 25; the chosen
+  setup's hit rate is 67.5%.
+- 42% of misses have more than one marked place, against 22% of hits. For 89
+  misses the marked text is longer than the 2,000 budget.
+- **Defect found:** sentences longer than 500 characters are cut every 500, which
+  leaves short tails ("he Agreement.") as passages of their own. 1,784 of 69,626
+  passages (2.6%) are under 40 characters; 1,168 of those start with a lower-case
+  letter. Two of the ten misses had one near the top of the results.
+
+**Decided:** nothing in the setup changes. It was fixed before the test run, and
+the test contracts cannot be used to choose again. The first search is recorded as
+the bigger weakness (three misses in five), then the reranker, then the cutting
+defect. Fixing any of them needs fresh unseen contracts to measure.
+
+`docs/decision_record.md` is the one-page record: the choice, each rejected
+alternative with its measured gap, the tuning finding that did not hold on test,
+the limits, and how the result was kept honest.
+
+**Stage 3 "done when" list:** all four items done.
