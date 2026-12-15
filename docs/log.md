@@ -126,3 +126,128 @@ arithmetic to within the noise of one random run.
 **Tests:** 31 pass (`python3 -m unittest discover -s tests`).
 
 **Not done:** nothing has been run on the test contracts. No budget is chosen.
+
+## 2026-12-15: stage 2, first half: budget, cutting, keyword search
+
+**Decided: the budget is 2,000 characters.** Fixed before any real search was
+measured. Reasons are in `docs/match_rule.md`.
+
+**Decided: the pile being searched is all 462 contracts**, for tuning and for test.
+Only the questions are split. Reasons: the task is to search the whole collection,
+and a tuning number over 323 contracts could not be compared with a test number
+over 139. No test question or marked answer is read during tuning. (The random
+baseline above drew from the 323 tuning contracts; it is about 0% either way.)
+
+**Built:**
+
+- `passages.py`: two ways of cutting. "fixed" starts a new passage every so many
+  characters with 20% repeated from the one before. "sentences" only cuts at the
+  end of a sentence or line and packs whole sentences up to the size limit.
+- `keyword.py`: keyword search (BM25) from scratch, K1 = 1.2 and B = 0.75, the usual
+  starting values, not tuned.
+- `compare.py`: the table below.
+
+**What the text looks like** (looked at before choosing the second way of cutting):
+a typical line is 140 characters, but 48% of all text sits in lines longer than
+1,000 characters, and only 506 of 6,247 marked answers start at the start of a line.
+Answers are mostly sentences inside long paragraphs, so cutting at paragraph breaks
+alone would not work; the second method cuts at sentence ends.
+
+### First result: one search with the whole question barely beats random
+
+`python3 -m contract_search.compare`, tuning questions (2,818 questions, 323
+contracts), searching 462 contracts. Each cell is recall / hit rate.
+
+| Cutting | Size | Passages | at 1,000 | at 2,000 | at 5,000 |
+|---|---|---|---|---|---|
+| **All contracts, one step** | | | | | |
+| fixed | 250 | 129,076 | 1.3% / 0.8% | 3.1% / 2.1% | 7.9% / 6.3% |
+| fixed | 500 | 64,589 | 1.0% / 0.8% | 3.8% / 3.3% | 10.5% / 9.6% |
+| fixed | 1,000 | 32,354 | 0.8% / 0.7% | 3.6% / 3.3% | 12.2% / 11.6% |
+| sentences | 250 | 146,646 | 1.0% / 0.7% | 2.9% / 2.3% | 6.4% / 5.4% |
+| sentences | 500 | 69,626 | 1.0% / 0.9% | 4.0% / 3.5% | 9.6% / 9.0% |
+| sentences | 1,000 | 30,932 | 0.9% / 0.8% | 3.9% / 3.5% | 12.2% / 11.9% |
+| **Right contract, whole question** | | | | | |
+| fixed | 250 | 129,076 | 1.8% / 1.1% | 5.9% / 4.4% | 20.3% / 17.6% |
+| fixed | 500 | 64,589 | 1.2% / 0.9% | 5.1% / 4.4% | 19.2% / 18.7% |
+| fixed | 1,000 | 32,354 | 0.8% / 0.7% | 4.0% / 3.8% | 17.3% / 16.8% |
+| sentences | 250 | 146,646 | 1.8% / 1.4% | 6.9% / 5.5% | 21.3% / 19.6% |
+| sentences | 500 | 69,626 | 1.5% / 1.2% | 5.8% / 5.0% | 20.1% / 19.4% |
+| sentences | 1,000 | 30,932 | 0.9% / 0.8% | 4.5% / 4.0% | 18.4% / 18.1% |
+
+Even when told the right contract, keyword search scored about the same as random
+text from that contract (random: 5.96% recall at 2,000).
+
+### Why
+
+Every question reads "Consider the <name of the contract>; <the actual question>".
+The name holds company names, which are rare across the collection, so keyword
+search gives them the most weight. The passages that repeat the company names are
+the cover page and the signature block, and those fill the budget.
+
+Checked on tuning questions, sentences / 500, budget 2,000:
+
+| Search | Recall | Hit rate |
+|---|---|---|
+| All contracts, whole question | 4.0% | 3.5% |
+| All contracts, actual question only (name dropped) | 0.6% | 0.5% |
+| Right contract, whole question | 5.8% | 5.0% |
+| Right contract, actual question only | 36.4% | 35.7% |
+| Right contract, whole question, word rarity counted inside the contract | 12.2% | 11.4% |
+| Right contract, actual question only, word rarity counted inside the contract | 34.5% | 33.4% |
+
+The name is very good at finding the contract: with the whole question, the best
+passage came from the right contract for 99.1% of tuning questions. It is bad at
+finding the place inside the contract. The two jobs need different words.
+
+### Second result: two steps
+
+Step 1 searches with the whole question and takes the contract the best passage
+comes from. Step 2 searches inside that contract with the actual question only.
+
+| Cutting | Size | at 1,000 | at 2,000 | at 5,000 |
+|---|---|---|---|---|
+| **All contracts, two steps** | | | | |
+| fixed | 250 | 23.7% / 21.1% | 32.2% / 30.6% | 46.0% / 45.7% |
+| fixed | 500 | 28.0% / 27.4% | 38.7% / 38.6% | 53.6% / 53.8% |
+| fixed | 1,000 | 26.4% / 25.8% | 37.9% / 37.5% | 53.1% / 53.0% |
+| sentences | 250 | 22.2% / 20.5% | 30.4% / 28.5% | 42.5% / 41.9% |
+| sentences | 500 | 25.8% / 24.4% | 36.1% / 35.3% | 50.6% / 50.5% |
+| sentences | 1,000 | 24.8% / 24.1% | 36.3% / 35.9% | 52.3% / 52.2% |
+| **Right contract, question only** (the ceiling for two steps) | | | | |
+| fixed | 250 | 24.9% / 22.1% | 33.7% / 31.9% | 48.1% / 47.7% |
+| fixed | 500 | 28.3% / 27.7% | 39.1% / 39.0% | 54.1% / 54.4% |
+| fixed | 1,000 | 26.8% / 26.2% | 38.6% / 38.3% | 54.2% / 54.1% |
+| sentences | 250 | 23.7% / 21.8% | 32.2% / 30.0% | 44.9% / 44.1% |
+| sentences | 500 | 26.0% / 24.6% | 36.4% / 35.7% | 51.2% / 51.1% |
+| sentences | 1,000 | 25.3% / 24.6% | 37.1% / 36.6% | 53.3% / 53.3% |
+
+The average text kept at the 2,000 budget was 1,998 to 2,000 characters in every
+row, so every row was judged on the same amount of text.
+
+### What can and cannot be said
+
+- Two steps against one step: 38.7% against 3.8% recall at 2,000 (fixed / 500). A
+  gap this size is not noise.
+- Two steps loses almost nothing to picking the wrong contract: 38.7% against the
+  39.1% ceiling.
+- Size 250 is behind 500 and 1,000 for both ways of cutting.
+- Fixed against sentences (38.7% against 36.1% at size 500) and 500 against 1,000
+  are **not settled**. There are no intervals yet, so a gap of two or three points
+  may be chance.
+- Results differ a lot by question type. With sentences / 500 inside the right
+  contract: "renewal term" 80%, "governing law" 54%, "non-compete" 16%, "most
+  favored nation" 0% (21 questions). Keyword search fails when the contract uses
+  different words from the question. That is what embedding search is for.
+
+### Known weakness of the two-step search
+
+Step 2 relies on the fixed form of this benchmark's questions to separate the
+contract's name from the actual question. A question in another form would need
+another way to separate them. This must be said wherever the number is quoted.
+
+**Tests:** 63 pass (`python3 -m unittest discover -s tests`).
+
+**Not done:** embedding search; intervals; tuning of K1, B or the overlap; any run
+on the test contracts. One speed check ran 20 searches on the first 20 questions in
+file order without scoring them or reading their answers.

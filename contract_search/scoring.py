@@ -21,6 +21,13 @@ from dataclasses import dataclass
 
 from contract_search.data import Question, Span
 
+# The character limit on returned text. Chosen on 15 December 2026, before any
+# real search method was measured (docs/match_rule.md has the reasons). The
+# other two are shown next to it on tuning contracts, to see whether a result
+# depends on the limit; they are never the headline.
+BUDGET = 2_000
+BUDGETS = (1_000, BUDGET, 5_000)
+
 Interval = tuple[int, int]
 Kept = dict[str, list[Interval]]
 

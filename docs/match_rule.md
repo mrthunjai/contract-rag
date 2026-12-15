@@ -39,11 +39,22 @@ Decided 15 December 2026, before any retriever was written. The code is
   character would count, and a multi-part answer would look complete.
 - **Hit only when everything is found.** Too strict for answers in 18 places.
 
+## The budget: 2,000 characters
+
+Decided 15 December 2026, before any real search method was measured. It is
+`BUDGET` in `contract_search/scoring.py`.
+
+- **Big enough to be fair.** The marked text is under 1,791 characters for 95% of
+  questions, so a perfect search could return the whole answer for almost all of
+  them.
+- **Small enough to be a test.** It is about 5% of a typical contract (the median
+  contract is about 37,000 characters), so the search has to choose well.
+
+Results at 1,000 and 5,000 are printed next to it on tuning contracts, only to see
+whether a conclusion depends on the limit. The headline is always 2,000.
+
 ## What is not decided yet
 
-- **The budget itself.** It is set in stage 2, before the first comparison. For
-  scale: the marked text per question has a median of 372 characters and is under
-  1,255 for 90% of questions.
 - **Intervals.** Stage 3 adds 95% intervals. Questions from one contract are
   related, so the resampling will draw whole contracts.
 
