@@ -20,6 +20,8 @@ if mcp is not None:
         ENVIRONMENT,
         MODEL,
         command,
+        environment,
+        never_reached_the_model,
         read_stream,
         refusal,
         server_config,
@@ -178,10 +180,43 @@ class Command(unittest.TestCase):
         self.assertEqual(ENVIRONMENT["CLAUDE_CODE_DISABLE_CLAUDE_MDS"], "1")
         self.assertEqual(ENVIRONMENT["CLAUDE_CODE_DISABLE_AUTO_MEMORY"], "1")
 
+    def test_settings_of_a_claude_session_it_was_started_from_are_not_passed_on(self):
+        inherited = {
+            "PATH": "/usr/bin",
+            "HOME": "/Users/someone",
+            "CLAUDE_CODE_SIMPLE": "1",
+            "CLAUDECODE": "1",
+            "ANTHROPIC_BASE_URL": "http://localhost:1",
+            "CLAUDE_CODE_DISABLE_AUTO_MEMORY": "0",
+        }
+        got = environment(inherited)
+        self.assertEqual(got["PATH"], "/usr/bin")
+        self.assertEqual(got["HOME"], "/Users/someone")
+        self.assertNotIn("CLAUDE_CODE_SIMPLE", got)
+        self.assertNotIn("CLAUDECODE", got)
+        self.assertNotIn("ANTHROPIC_BASE_URL", got)
+        # Its own three settings are there, whatever was inherited.
+        self.assertEqual(got["CLAUDE_CODE_DISABLE_AUTO_MEMORY"], "1")
+        for name, value in ENVIRONMENT.items():
+            self.assertEqual(got[name], value)
+
     def test_the_server_is_started_with_this_projects_own_python(self):
         [(name, server)] = server_config()["mcpServers"].items()
         self.assertEqual(name, "contract-search")
         self.assertEqual(server["args"], ["-m", "contract_search.mcp_server"])
+
+
+@unittest.skipIf(mcp is None, "the MCP SDK is not installed")
+class NotARun(unittest.TestCase):
+    def test_a_run_that_failed_to_sign_in_is_not_kept_as_the_tasks_one_run(self):
+        record = {**read(init(), result(is_error=True, turns=1, text="Failed to authenticate.")), "exit": 1}
+        record["models_used"] = []
+        self.assertTrue(never_reached_the_model(record))
+
+    def test_a_run_where_the_model_answered_is_kept_even_if_it_ended_badly(self):
+        answered = {**read(assistant("m1", tool_use("t1", "read_section", {})), result(is_error=True)), "exit": 1}
+        self.assertFalse(never_reached_the_model(answered))
+        self.assertFalse(never_reached_the_model(read(init(), result(turns=1))))
 
 
 @unittest.skipIf(mcp is None, "the MCP SDK is not installed")
