@@ -4,7 +4,7 @@ Retrieval over public commercial contracts, with every design choice backed by a
 measurement on contracts that were never used for tuning. An MCP server will sit on
 top so any AI assistant can use it.
 
-**Status:** stages 1 to 4 of 6 are done; stage 5 (the MCP server) is built and its 30 tasks have not been run yet. Stages 1 and 2: data, scorer, two ways of cutting contracts into passages, keyword search and embedding search, all measured on the tuning contracts (`docs/log.md` has the tables). Stage 3: one setup was chosen on the tuning contracts, committed, and then scored once on the 139 test contracts. It found 63.9% of the marked text within 2,000 characters (95% interval 60.4 to 67.4; 1,224 questions). `docs/log.md` has the full table, `docs/decision_record.md` the choices and what was rejected on one page, and `docs/misses.md` ten failures and why each happened.
+**Status:** stages 1 to 4 of 6 are done; stage 5 (the MCP server) is built, and an assistant using it through this project's own client completed 28 of its 30 tasks; the run from a second client, Claude Code, is still to do. Stages 1 and 2: data, scorer, two ways of cutting contracts into passages, keyword search and embedding search, all measured on the tuning contracts (`docs/log.md` has the tables). Stage 3: one setup was chosen on the tuning contracts, committed, and then scored once on the 139 test contracts. It found 63.9% of the marked text within 2,000 characters (95% interval 60.4 to 67.4; 1,224 questions). `docs/log.md` has the full table, `docs/decision_record.md` the choices and what was rejected on one page, and `docs/misses.md` ten failures and why each happened.
 
 Stage 4: a model answers the question from the text the search returns, and each answer is graded by looking its quotes up in the contract. The grading rule and the prompt budget were written before any answer existed (`docs/answer_rule.md`), the amount of contract text was picked on tuning contracts, and the test contracts were answered once. On 1,224 questions with an answer and 1,191 whose contract has no such clause, Claude Sonnet 5.5 shown 12,000 characters of excerpts was correct on 59.5% (95% interval 56.1 to 62.9), wrongly refused 21.4% and reported a clause that is not labelled on 16.3%, at $0.0117 a question. Shown the whole contract it was correct on 67.4%, at $0.0523 a question sent fresh and $0.0079 with the contract cached. `docs/context_budget.md` has what is dropped and the trade of accuracy for cost on one page, with Claude Haiku 5.5 beside it.
 
@@ -180,6 +180,7 @@ That starts the server, which then waits for an MCP client on its standard input
 - `contract_search/mcp_score.py`: the success rule, applied to recorded runs.
 - `contract_search/mcp_ask.py`: this project's own MCP client, a loop on the Messages API.
 - `contract_search/mcp_claude_code.py`: runs the tasks from Claude Code and reads its output.
+- `results/mcp_own.json`: the own client's one run of the 30 tasks, with every tool call and reply.
 - `tests/`: checks that run on a tiny made-up data folder.
 - `contract_search/misses.py`: shows ten randomly drawn tuning misses and where each went wrong.
 - `docs/log.md`: dated log of what was tried, the numbers and the decisions.

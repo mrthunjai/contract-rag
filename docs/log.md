@@ -1573,3 +1573,65 @@ Known difference between the clients: the installed Claude Code (2.1.114) has no
 option to stop at 8 turns, so its turns are counted afterwards; the own client
 stops at 8.
 
+## 2026-12-16: stage 5, the 30 tasks from the own client: 28 of 30
+
+One run, from commit `676a905` with nothing uncommitted. Claude Sonnet 5.5,
+effort "medium", this project's own client (`contract_search/mcp_ask.py`).
+`results/mcp_own.json` holds every call, result and reply.
+`.venv/bin/python -m contract_search.mcp_score results/mcp_own.json` prints:
+
+| Group | Tasks | Succeeded |
+|---|---|---|
+| search | 12 | 11 |
+| read | 4 | 4 |
+| cite | 5 | 4 |
+| tracked change | 4 | 4 |
+| no tool | 5 | 5 |
+| all | 30 | 28 |
+
+67 model turns in all, none over 4 (the limit is 8). Cost $0.71. With 30 tasks
+run once, this is a count, not a rate with an interval: one task is 3.3 points.
+
+The two failures, tasks 5 and 21, have one cause, and it is in the task list.
+Both name "the content license agreement between Beijing Sun Seven Stars and You
+On Demand". The collection holds that agreement twice: the unsigned form filed in
+November 2015, which the tasks expected, and the signed agreement dated
+21 December 2015, which the search returned. The request does not say which. The
+assistant's answer (a 20-year term, quoted with its position) is right for the
+contract it used, and the sentence is the same in both. The check of the task
+list (`contract_search.mcp_tasks`) tests that each contract exists, not that the
+request picks out only one. The result stays 28 of 30: the rule was fixed before
+the run, and the tasks are not edited afterwards.
+
+What it does show about the tool: `search_contracts` returns one contract and
+gives no sign that a second one matched the description almost as well. The
+opening words it returns let a reader tell the two apart (one says "FORM OF" and
+has a blank date), but only if they know there are two. Returning the runner-up
+contracts' ids is the obvious change; it is not made now, because the Claude Code
+run has to use the same tools as this one.
+
+Beside the result: in 4 of the 5 two-step tasks where it could be checked, the
+search returned at least half of the clause the next step needed. In the fifth
+(task 15) it did not, the assistant read on with `read_section`, and the task
+succeeded. That is the use `read_section` was added for.
+
+No task in the "no tool" group led to a tool call.
+
+Before the run, one made-up request outside the task list went through each
+client to check the plumbing. That found three things about the Claude Code
+runner, all fixed before any task ran (commit `676a905`): it passed the settings
+of the Claude session it was started from on to the new one; it kept no copy of
+Claude Code's output, so a misread line could not be read again; and it would
+have recorded a failed sign-in as a task's one run. Asked directly, Claude Code
+as the runner starts it (version 2.1.347) reported no personal instruction file,
+no saved memory, and exactly this server's four tools.
+
+Not done: the Claude Code run of the 30 tasks. Claude Code's own sign-in on this
+machine has expired; version 2.1.347 then uses the Console sign-in, which is paid
+per use, not the Claude plan the run was approved for. Spent on stage 5 so far:
+$0.81 ($0.71 the run, $0.10 the plumbing checks).
+
+For stage 6: `results/mcp_own.json` records the Word files' full paths on this
+machine, which include the home folder's name. Decide before publishing whether
+to leave that in.
+
