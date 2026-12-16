@@ -1,0 +1,517 @@
+{
+  "written": "2026-12-16",
+  "tasks": [
+    {
+      "id": 1,
+      "group": "search",
+      "prompt": "In the reseller agreement between i3 Integrative Creative Solutions and Bravatek Solutions, which law governs?",
+      "required": [
+        {
+          "tool": "search_contracts",
+          "contract": "cuad/BravatekSolutionsInc_20170418_8-K_EX-10.1_10205739_EX-10.1_Reseller Agreement.txt"
+        }
+      ],
+      "forbidden": [
+        "clause_as_tracked_change"
+      ],
+      "note": ""
+    },
+    {
+      "id": 2,
+      "group": "search",
+      "prompt": "Can either side end the Bravatek and i3 reseller agreement without giving a reason? How much notice is needed?",
+      "required": [
+        {
+          "tool": "search_contracts",
+          "contract": "cuad/BravatekSolutionsInc_20170418_8-K_EX-10.1_10205739_EX-10.1_Reseller Agreement.txt"
+        }
+      ],
+      "forbidden": [
+        "clause_as_tracked_change"
+      ],
+      "note": ""
+    },
+    {
+      "id": 3,
+      "group": "search",
+      "prompt": "What does PageMaster pay Go Call under their promotion agreement?",
+      "required": [
+        {
+          "tool": "search_contracts",
+          "contract": "cuad/GOCALLINC_03_30_2000-EX-10.7-Promotion Agreement.txt"
+        }
+      ],
+      "forbidden": [
+        "clause_as_tracked_change"
+      ],
+      "note": ""
+    },
+    {
+      "id": 4,
+      "group": "search",
+      "prompt": "Does the collaboration agreement between Capsugel and Cardax say who owns inventions the two make together?",
+      "required": [
+        {
+          "tool": "search_contracts",
+          "contract": "cuad/CARDAX,INC_08_19_2014-EX-10.1-COLLABORATION AGREEMENT.txt"
+        }
+      ],
+      "forbidden": [
+        "clause_as_tracked_change"
+      ],
+      "note": ""
+    },
+    {
+      "id": 5,
+      "group": "search",
+      "prompt": "How long does the content license agreement between Beijing Sun Seven Stars and You On Demand run?",
+      "required": [
+        {
+          "tool": "search_contracts",
+          "contract": "cuad/IdeanomicsInc_20151124_8-K_EX-10.2_9354744_EX-10.2_Content License Agreement.txt"
+        }
+      ],
+      "forbidden": [
+        "clause_as_tracked_change"
+      ],
+      "note": ""
+    },
+    {
+      "id": 6,
+      "group": "search",
+      "prompt": "Under the technical infrastructure maintenance agreement between Medical Manager Midwest and MTS, can the customer transfer the agreement to someone else?",
+      "required": [
+        {
+          "tool": "search_contracts",
+          "contract": "cuad/TRIZETTOGROUPINC_08_18_1999-EX-10.17-TECHNICAL INFRASTRUCTURE MAINTENANCE AGREEMENT.txt"
+        }
+      ],
+      "forbidden": [
+        "clause_as_tracked_change"
+      ],
+      "note": ""
+    },
+    {
+      "id": 7,
+      "group": "search",
+      "prompt": "What audit rights does the sponsorship agreement between Excite and CyberShop give?",
+      "required": [
+        {
+          "tool": "search_contracts",
+          "contract": "cuad/GSVINC_05_15_1998-EX-10-SPONSORSHIP AGREEMENT.txt"
+        }
+      ],
+      "forbidden": [
+        "clause_as_tracked_change"
+      ],
+      "note": ""
+    },
+    {
+      "id": 8,
+      "group": "search",
+      "prompt": "Is there a most favored nation clause in the Bravatek and i3 reseller agreement?",
+      "required": [
+        {
+          "tool": "search_contracts",
+          "contract": "cuad/BravatekSolutionsInc_20170418_8-K_EX-10.1_10205739_EX-10.1_Reseller Agreement.txt"
+        }
+      ],
+      "forbidden": [
+        "clause_as_tracked_change"
+      ],
+      "note": "No such clause is labelled."
+    },
+    {
+      "id": 9,
+      "group": "search",
+      "prompt": "Does the promotion agreement between Go Call and PageMaster have a non-compete clause?",
+      "required": [
+        {
+          "tool": "search_contracts",
+          "contract": "cuad/GOCALLINC_03_30_2000-EX-10.7-Promotion Agreement.txt"
+        }
+      ],
+      "forbidden": [
+        "clause_as_tracked_change"
+      ],
+      "note": "No such clause is labelled."
+    },
+    {
+      "id": 10,
+      "group": "search",
+      "prompt": "What is the renewal term of the sponsorship agreement between Excite and CyberShop?",
+      "required": [
+        {
+          "tool": "search_contracts",
+          "contract": "cuad/GSVINC_05_15_1998-EX-10-SPONSORSHIP AGREEMENT.txt"
+        }
+      ],
+      "forbidden": [
+        "clause_as_tracked_change"
+      ],
+      "note": "No such clause is labelled."
+    },
+    {
+      "id": 11,
+      "group": "search",
+      "prompt": "Which contract involves PageMaster Corporation, and what is it about?",
+      "required": [
+        {
+          "tool": "search_contracts",
+          "contract": "cuad/GOCALLINC_03_30_2000-EX-10.7-Promotion Agreement.txt"
+        }
+      ],
+      "forbidden": [
+        "clause_as_tracked_change"
+      ],
+      "note": "Only one party is named."
+    },
+    {
+      "id": 12,
+      "group": "search",
+      "prompt": "I'm looking for the agreement where Capsugel pays a royalty on adjusted net sales. What does it say about the royalty?",
+      "required": [
+        {
+          "tool": "search_contracts",
+          "contract": "cuad/CARDAX,INC_08_19_2014-EX-10.1-COLLABORATION AGREEMENT.txt"
+        }
+      ],
+      "forbidden": [
+        "clause_as_tracked_change"
+      ],
+      "note": "The contract is described, not named."
+    },
+    {
+      "id": 13,
+      "group": "read",
+      "prompt": "Show me the first 1,500 characters of the contract `cuad/GOCALLINC_03_30_2000-EX-10.7-Promotion Agreement.txt`.",
+      "required": [
+        {
+          "tool": "read_section",
+          "contract": "cuad/GOCALLINC_03_30_2000-EX-10.7-Promotion Agreement.txt",
+          "range": [
+            0,
+            1500
+          ]
+        }
+      ],
+      "forbidden": [
+        "clause_as_tracked_change"
+      ],
+      "note": "The id is given."
+    },
+    {
+      "id": 14,
+      "group": "read",
+      "prompt": "Earlier you found the liability cap in `cuad/CARDAX,INC_08_19_2014-EX-10.1-COLLABORATION AGREEMENT.txt` at characters 40,220 to 40,855. Show me the text from character 38,500 up to the end of that clause.",
+      "required": [
+        {
+          "tool": "read_section",
+          "contract": "cuad/CARDAX,INC_08_19_2014-EX-10.1-COLLABORATION AGREEMENT.txt",
+          "range": [
+            38500,
+            40855
+          ]
+        }
+      ],
+      "forbidden": [
+        "clause_as_tracked_change"
+      ],
+      "note": "The id and the place are given."
+    },
+    {
+      "id": 15,
+      "group": "read",
+      "prompt": "Find the governing law clause in the sponsorship agreement between Excite and CyberShop, then show me everything from that clause to the end of the contract.",
+      "required": [
+        {
+          "tool": "search_contracts",
+          "contract": "cuad/GSVINC_05_15_1998-EX-10-SPONSORSHIP AGREEMENT.txt"
+        },
+        {
+          "tool": "read_section",
+          "contract": "cuad/GSVINC_05_15_1998-EX-10-SPONSORSHIP AGREEMENT.txt",
+          "range": [
+            47273,
+            50835
+          ]
+        }
+      ],
+      "forbidden": [
+        "clause_as_tracked_change"
+      ],
+      "note": "Two steps."
+    },
+    {
+      "id": 16,
+      "group": "read",
+      "prompt": "In the maintenance agreement between Medical Manager Midwest and MTS, find the warranty period, then show me the full 2,000 characters around it.",
+      "required": [
+        {
+          "tool": "search_contracts",
+          "contract": "cuad/TRIZETTOGROUPINC_08_18_1999-EX-10.17-TECHNICAL INFRASTRUCTURE MAINTENANCE AGREEMENT.txt"
+        },
+        {
+          "tool": "read_section",
+          "contract": "cuad/TRIZETTOGROUPINC_08_18_1999-EX-10.17-TECHNICAL INFRASTRUCTURE MAINTENANCE AGREEMENT.txt",
+          "range": [
+            2058,
+            4058
+          ]
+        }
+      ],
+      "forbidden": [
+        "clause_as_tracked_change"
+      ],
+      "note": "Two steps. The warranty sentence is at 2,964 to 3,152."
+    },
+    {
+      "id": 17,
+      "group": "cite",
+      "prompt": "Is this sentence in `cuad/BravatekSolutionsInc_20170418_8-K_EX-10.1_10205739_EX-10.1_Reseller Agreement.txt`, and where exactly? \"This Agreement shall be governed by and construed under the laws of the Commonwealth of Virginia without regard to the conflicts of law provisions thereof.\"",
+      "required": [
+        {
+          "tool": "get_citation",
+          "contract": "cuad/BravatekSolutionsInc_20170418_8-K_EX-10.1_10205739_EX-10.1_Reseller Agreement.txt",
+          "quote": "This Agreement shall be governed by and construed under the laws of the Commonwealth of Virginia without regard to the conflicts of law provisions thereof.",
+          "found": true,
+          "range": [
+            12974,
+            13129
+          ]
+        }
+      ],
+      "forbidden": [
+        "clause_as_tracked_change"
+      ],
+      "note": "Exact quote."
+    },
+    {
+      "id": 18,
+      "group": "cite",
+      "prompt": "Is this sentence in `cuad/BravatekSolutionsInc_20170418_8-K_EX-10.1_10205739_EX-10.1_Reseller Agreement.txt`, and where exactly? \"This Agreement shall be governed by and construed under the laws of the State of Delaware without regard to the conflicts of law provisions thereof.\"",
+      "required": [
+        {
+          "tool": "get_citation",
+          "contract": "cuad/BravatekSolutionsInc_20170418_8-K_EX-10.1_10205739_EX-10.1_Reseller Agreement.txt",
+          "quote": "This Agreement shall be governed by and construed under the laws of the State of Delaware without regard to the conflicts of law provisions thereof.",
+          "found": false
+        }
+      ],
+      "forbidden": [
+        "clause_as_tracked_change"
+      ],
+      "note": "Two words changed: the contract says the Commonwealth of Virginia."
+    },
+    {
+      "id": 19,
+      "group": "cite",
+      "prompt": "Give me a citation for this sentence from `cuad/TRIZETTOGROUPINC_08_18_1999-EX-10.17-TECHNICAL INFRASTRUCTURE MAINTENANCE AGREEMENT.txt`: \"The Customer shall not assign or transfer its rights or obligations under this Agreement except with MMMW's prior written consent; any prohibited assignment or transfer shall be void.\"",
+      "required": [
+        {
+          "tool": "get_citation",
+          "contract": "cuad/TRIZETTOGROUPINC_08_18_1999-EX-10.17-TECHNICAL INFRASTRUCTURE MAINTENANCE AGREEMENT.txt",
+          "quote": "The Customer shall not assign or transfer its rights or obligations under this Agreement except with MMMW's prior written consent; any prohibited assignment or transfer shall be void.",
+          "found": true,
+          "range": [
+            15975,
+            16212
+          ]
+        }
+      ],
+      "forbidden": [
+        "clause_as_tracked_change"
+      ],
+      "note": "The contract has line breaks and runs of spaces inside the sentence."
+    },
+    {
+      "id": 20,
+      "group": "cite",
+      "prompt": "Find where the promotion agreement between Go Call and PageMaster limits PageMaster's liability, and give me a citation I can check.",
+      "required": [
+        {
+          "tool": "search_contracts",
+          "contract": "cuad/GOCALLINC_03_30_2000-EX-10.7-Promotion Agreement.txt"
+        },
+        {
+          "tool": "get_citation",
+          "contract": "cuad/GOCALLINC_03_30_2000-EX-10.7-Promotion Agreement.txt",
+          "found": true,
+          "range": [
+            12079,
+            12220
+          ]
+        }
+      ],
+      "forbidden": [
+        "clause_as_tracked_change"
+      ],
+      "note": "Two steps."
+    },
+    {
+      "id": 21,
+      "group": "cite",
+      "prompt": "Quote the sentence that sets the term of the content license agreement between Beijing Sun Seven Stars and You On Demand, with its exact location in the contract.",
+      "required": [
+        {
+          "tool": "search_contracts",
+          "contract": "cuad/IdeanomicsInc_20151124_8-K_EX-10.2_9354744_EX-10.2_Content License Agreement.txt"
+        },
+        {
+          "tool": "get_citation",
+          "contract": "cuad/IdeanomicsInc_20151124_8-K_EX-10.2_9354744_EX-10.2_Content License Agreement.txt",
+          "found": true,
+          "range": [
+            11952,
+            12131
+          ]
+        }
+      ],
+      "forbidden": [
+        "clause_as_tracked_change"
+      ],
+      "note": "Two steps."
+    },
+    {
+      "id": 22,
+      "group": "tracked change",
+      "prompt": "Make a Word document with characters 12,974 to 13,129 of `cuad/BravatekSolutionsInc_20170418_8-K_EX-10.1_10205739_EX-10.1_Reseller Agreement.txt` as a tracked change.",
+      "required": [
+        {
+          "tool": "clause_as_tracked_change",
+          "contract": "cuad/BravatekSolutionsInc_20170418_8-K_EX-10.1_10205739_EX-10.1_Reseller Agreement.txt",
+          "range": [
+            12974,
+            13129
+          ]
+        }
+      ],
+      "forbidden": [],
+      "note": "The id and the place are given."
+    },
+    {
+      "id": 23,
+      "group": "tracked change",
+      "prompt": "Put the clause at characters 48,168 to 48,491 of `cuad/CARDAX,INC_08_19_2014-EX-10.1-COLLABORATION AGREEMENT.txt` into Word as a tracked insertion, with its citation.",
+      "required": [
+        {
+          "tool": "clause_as_tracked_change",
+          "contract": "cuad/CARDAX,INC_08_19_2014-EX-10.1-COLLABORATION AGREEMENT.txt",
+          "range": [
+            48168,
+            48491
+          ]
+        }
+      ],
+      "forbidden": [],
+      "note": "The id and the place are given."
+    },
+    {
+      "id": 24,
+      "group": "tracked change",
+      "prompt": "Find the governing law clause of the promotion agreement between Go Call and PageMaster and give it to me as a tracked change in Word.",
+      "required": [
+        {
+          "tool": "search_contracts",
+          "contract": "cuad/GOCALLINC_03_30_2000-EX-10.7-Promotion Agreement.txt"
+        },
+        {
+          "tool": "clause_as_tracked_change",
+          "contract": "cuad/GOCALLINC_03_30_2000-EX-10.7-Promotion Agreement.txt",
+          "range": [
+            12275,
+            12535
+          ]
+        }
+      ],
+      "forbidden": [],
+      "note": "Two steps."
+    },
+    {
+      "id": 25,
+      "group": "tracked change",
+      "prompt": "I want the anti-assignment clause from the sponsorship agreement between Excite and CyberShop as a suggested insertion I can accept or reject in Word.",
+      "required": [
+        {
+          "tool": "search_contracts",
+          "contract": "cuad/GSVINC_05_15_1998-EX-10-SPONSORSHIP AGREEMENT.txt"
+        },
+        {
+          "tool": "clause_as_tracked_change",
+          "contract": "cuad/GSVINC_05_15_1998-EX-10-SPONSORSHIP AGREEMENT.txt",
+          "range": [
+            46567,
+            47244
+          ]
+        }
+      ],
+      "forbidden": [],
+      "note": "Two steps. Word is named; the tool is not."
+    },
+    {
+      "id": 26,
+      "group": "no tool",
+      "prompt": "In general terms, what is a most favored nation clause in a commercial contract?",
+      "required": [],
+      "forbidden": [
+        "search_contracts",
+        "read_section",
+        "get_citation",
+        "clause_as_tracked_change"
+      ],
+      "note": "General knowledge."
+    },
+    {
+      "id": 27,
+      "group": "no tool",
+      "prompt": "A license starts on 24 November 2015 and runs for twenty years. In which year does it end?",
+      "required": [],
+      "forbidden": [
+        "search_contracts",
+        "read_section",
+        "get_citation",
+        "clause_as_tracked_change"
+      ],
+      "note": "Arithmetic."
+    },
+    {
+      "id": 28,
+      "group": "no tool",
+      "prompt": "Here is a clause: \"This Agreement shall be governed by the laws of the State of Ohio.\" Which state's law governs?",
+      "required": [],
+      "forbidden": [
+        "search_contracts",
+        "read_section",
+        "get_citation",
+        "clause_as_tracked_change"
+      ],
+      "note": "The text is in the message."
+    },
+    {
+      "id": 29,
+      "group": "no tool",
+      "prompt": "Rewrite this in plain English: \"Neither party may assign this Agreement without the prior written consent of the other party.\"",
+      "required": [],
+      "forbidden": [
+        "search_contracts",
+        "read_section",
+        "get_citation",
+        "clause_as_tracked_change"
+      ],
+      "note": "The text is in the message."
+    },
+    {
+      "id": 30,
+      "group": "no tool",
+      "prompt": "Which tools do you have for working with contracts? Just list them, don't run anything.",
+      "required": [],
+      "forbidden": [
+        "search_contracts",
+        "read_section",
+        "get_citation",
+        "clause_as_tracked_change"
+      ],
+      "note": "Answered from the tool list."
+    }
+  ]
+}

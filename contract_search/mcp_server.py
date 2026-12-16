@@ -1,0 +1,270 @@
+"""The MCP server: four tools over the contracts.
+
+    .venv/bin/python -m contract_search.mcp_server
+
+An MCP client (Claude Code, Claude Desktop, or contract_search/mcp_ask.py)
+starts this program and talks to it over its standard input and output. The
+tools are described in docs/mcp_tools.md; the work behind them is in
+contract_search/tools.py. This file only says how each tool looks to the
+assistant: its name, its description, its inputs and what it returns.
+
+Nothing may be printed to standard output here: that channel carries the
+protocol. Messages for a person go to standard error.
+"""
+
+from __future__ import annotations
+
+import argparse
+import functools
+import json
+import os
+import threading
+from collections.abc import Callable
+from pathlib import Path
+from typing import Annotated, NotRequired, TypedDict
+
+from mcp.server.mcpserver import MCPServer
+from mcp.server.mcpserver.exceptions import ToolError
+from mcp.types import CallToolResult, ResourceLink, TextContent, ToolAnnotations
+from pydantic import Field
+
+from contract_search.answers import MIN_QUOTE
+from contract_search.tools import (
+    SEARCH_MAX,
+    SEARCH_MIN,
+    STRETCH_MAX,
+    Library,
+    Problem,
+    Search,
+)
+
+ROOT = Path(__file__).resolve().parent.parent
+NAME = "contract-search"
+DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+
+# The wording the assistant reads. docs/mcp_tasks.md: fixed before the first
+# run of the tasks; a later change is logged and both results are kept.
+INSTRUCTIONS = (
+    "Search and quote 462 public commercial contracts (the CUAD collection of filings "
+    "with the US Securities and Exchange Commission). A contract is named by its id, "
+    "which search_contracts returns. Places in a contract are character positions "
+    "counted from 0."
+)
+
+SEARCH = (
+    "Find the parts of one contract most likely to answer a question. Use this first "
+    "for any question about what a contract says, and to get a contract's id. Returns "
+    "the id of the contract searched, its opening words (check they are the contract "
+    "you meant), and excerpts with their character positions. The excerpts are the "
+    "best-matching passages, not the whole contract: if they do not hold the answer, "
+    "the contract may still have it, and read_section can read further."
+)
+READ = (
+    "Return a stretch of one contract in full, by character positions. Use it to read "
+    "around an excerpt, or to look in a part of the contract the search did not return."
+)
+CITE = (
+    "Check that a quote is word for word in a contract, and get where it is. Runs of "
+    "white space count as one space; nothing else may differ. Returns found true with "
+    "the positions and a one-line citation, or found false when the contract does not "
+    "contain those exact words."
+)
+TRACK = (
+    "Write a Word file (.docx) in which a stretch of a contract appears as a tracked "
+    "insertion, followed by its citation, so a reader can accept or reject it in Word. "
+    "Use only when asked for a Word file or a tracked change. Writes one file on this "
+    "machine and returns its path."
+)
+
+ContractId = Annotated[
+    str,
+    Field(
+        description="The contract's id exactly as search_contracts returned it, for "
+        'example "cuad/GOCALLINC_03_30_2000-EX-10.7-Promotion Agreement.txt".'
+    ),
+]
+Start = Annotated[int, Field(ge=0, description="Position of the first character wanted.")]
+End = Annotated[
+    int,
+    Field(
+        ge=1,
+        description=f"Position one past the last character wanted. At most {STRETCH_MAX:,} "
+        "after start.",
+    ),
+]
+
+
+class Excerpt(TypedDict):
+    start: int
+    end: int
+    text: str
+
+
+class SearchResult(TypedDict):
+    contract: Annotated[str, Field(description="The id of the contract that was searched.")]
+    contract_opening: Annotated[str, Field(description="The contract's first words.")]
+    contract_characters: Annotated[int, Field(description="The contract's length.")]
+    excerpts: Annotated[
+        list[Excerpt], Field(description="Passages in contract order, with their positions.")
+    ]
+
+
+class Section(TypedDict):
+    contract: str
+    start: int
+    end: Annotated[int, Field(description="Cut back to the contract's length if it ran past.")]
+    text: str
+    contract_characters: int
+
+
+class Citation(TypedDict):
+    found: bool
+    occurrences: Annotated[int, Field(description="How many places match; the first is given.")]
+    start: NotRequired[int]
+    end: NotRequired[int]
+    text: NotRequired[Annotated[str, Field(description="The words exactly as the contract has them.")]]
+    citation: NotRequired[str]
+
+
+class TrackedChange(TypedDict):
+    path: str
+    uri: str
+    citation: str
+    characters: int
+
+
+def _reported(tool: Callable) -> Callable:
+    """Turn a Problem into the error the assistant is shown, so it can try again."""
+
+    @functools.wraps(tool)
+    def run(*args, **kwargs):
+        try:
+            return tool(*args, **kwargs)
+        except Problem as problem:
+            raise ToolError(str(problem)) from problem
+
+    return run
+
+
+def build(library: Library, get_search: Callable[[], Search]) -> MCPServer:
+    """The server. `get_search` is called when a search is first needed."""
+    server = MCPServer(NAME, instructions=INSTRUCTIONS, log_level="WARNING")
+    reads = ToolAnnotations(
+        read_only_hint=True, destructive_hint=False, idempotent_hint=True, open_world_hint=False
+    )
+    writes = ToolAnnotations(
+        read_only_hint=False, destructive_hint=False, idempotent_hint=True, open_world_hint=False
+    )
+
+    @server.tool(title="Search a contract", description=SEARCH, annotations=reads)
+    @_reported
+    def search_contracts(
+        question: Annotated[
+            str,
+            Field(
+                min_length=1,
+                description="What to look for, as a plain question, for example "
+                '"Which law governs this agreement?". Do not put the contract\'s name here.',
+            ),
+        ],
+        contract: Annotated[
+            str | None,
+            Field(
+                description="Which contract: an id from an earlier result, or words that "
+                "name it (the parties and the kind of agreement). Left out, the "
+                "best-matching contract is picked from the question alone."
+            ),
+        ] = None,
+        max_characters: Annotated[
+            int,
+            Field(
+                ge=SEARCH_MIN,
+                le=SEARCH_MAX,
+                description="How many characters of contract text to return.",
+            ),
+        ] = SEARCH_MAX,
+    ) -> SearchResult:
+        return get_search().search(question, contract, max_characters)
+
+    @server.tool(title="Read part of a contract", description=READ, annotations=reads)
+    @_reported
+    def read_section(contract: ContractId, start: Start, end: End) -> Section:
+        return library.read_section(contract, start, end)
+
+    @server.tool(title="Check a quote and cite it", description=CITE, annotations=reads)
+    @_reported
+    def get_citation(
+        contract: ContractId,
+        quote: Annotated[
+            str,
+            Field(
+                min_length=MIN_QUOTE,
+                description=f"The words to look for, at least {MIN_QUOTE} characters.",
+            ),
+        ],
+    ) -> Citation:
+        return library.get_citation(contract, quote)
+
+    @server.tool(title="Clause as a Word tracked change", description=TRACK, annotations=writes)
+    @_reported
+    def clause_as_tracked_change(
+        contract: ContractId, start: Start, end: End
+    ) -> Annotated[CallToolResult, TrackedChange]:
+        made = library.clause_as_tracked_change(contract, start, end)
+        return CallToolResult(
+            content=[
+                TextContent(type="text", text=json.dumps(made, indent=2)),
+                ResourceLink(
+                    type="resource_link",
+                    name=Path(made["path"]).name,
+                    uri=made["uri"],
+                    mime_type=DOCX,
+                    description=f"Tracked change. {made['citation']}",
+                ),
+            ],
+            structured_content=made,
+        )
+
+    return server
+
+
+def lazily(make: Callable[[], Search]) -> Callable[[], Search]:
+    """Call `make` once, the first time the result is asked for, and keep it."""
+    lock = threading.Lock()
+    kept: list[Search] = []
+
+    def get() -> Search:
+        with lock:
+            if not kept:
+                kept.append(make())
+            return kept[0]
+
+    return get
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    parser.add_argument("--data", type=Path, default=ROOT / "data")
+    parser.add_argument("--out", type=Path, default=ROOT / "out" / "tracked_changes")
+    args = parser.parse_args()
+
+    # The models are already on this machine; never go looking for them online.
+    os.environ.setdefault("HF_HUB_OFFLINE", "1")
+    os.environ.setdefault("HF_HUB_DISABLE_TELEMETRY", "1")
+
+    from contract_search.data import load_questions
+    from contract_search.split import contracts_in
+    from contract_search.tools import load_search
+
+    contracts = contracts_in(load_questions(args.data / "benchmarks" / "cuad.json"))
+    library = Library(args.data / "corpus", contracts, args.out)
+    get_search = lazily(
+        lambda: load_search(library, args.data, ROOT / "models", ROOT / "cache")
+    )
+    # Start loading the two models now, so the first search does not wait for all of it.
+    threading.Thread(target=get_search, daemon=True).start()
+    build(library, get_search).run()
+
+
+if __name__ == "__main__":
+    main()

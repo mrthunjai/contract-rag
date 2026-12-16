@@ -1456,3 +1456,120 @@ place is credited to the place the labels mark.
   question: correct +3.6 [+1.0, +6.2], wrong refusal -2.9 [-5.3, -0.7], made up
   +6.4 [+4.2, +8.5]. The pairing was noticed on tuning before the test run; this
   interval was worked out after it and was not one of the planned comparisons.
+
+## 2026-12-16: decision, the search is not improved before stage 6
+
+The 12,000 characters shown held the answer for 79.7% of test questions, so the
+search drops it about one time in five. Decided to leave the search as it is
+through stages 5 and 6 and to look at it again afterwards only if there is time.
+
+Reasons: a search that never dropped the answer could lift the excerpt setup from
+59.5% to at most the whole-contract figure, 67.4%; the test contracts have been
+scored once for the search and once for the answers, so an improvement could only
+be shown on tuning contracts; and stage 5's read-a-section tool lets an assistant
+look further when the excerpts fall short.
+
+If it is taken up: the setup was chosen for a 2,000-character budget, and at
+12,000 characters what matters is whether the first pass brings the right passage
+into the first 25 to 30. A stronger embedding model, or adding keyword search's
+best passages to that group, measured on tuning contracts at 12,000 characters.
+That is a guess at where the gain is, not a measurement.
+
+## 2026-12-16: stage 5 begins, tools and tasks drafted before any code
+
+Two drafts, written before any server code and before any task has been run:
+
+- `docs/mcp_tools.md`: the four tools (`search_contracts`, `read_section`,
+  `get_citation`, `clause_as_tracked_change`), their inputs and results, and the
+  alternatives rejected.
+- `docs/mcp_tasks.md` and `tasks/mcp_tasks.json`: 30 tasks with the calls each
+  one expects, and the rule that decides success. 12 search, 4 read, 5 cite,
+  4 tracked change, 5 that need no tool. Six contracts, all from the tuning group.
+
+`python3 -m contract_search.mcp_tasks` checks the task list against the data:
+30 tasks, 6 contracts, 0 problems (every contract is a tuning contract, every
+range is inside its contract, every quote is or is not in the contract as the
+task says).
+
+Two design choices that come from the earlier stages:
+
+- Only `search_contracts` may pick a contract from a description, and its result
+  shows the contract's id and opening words. The search picked the wrong contract
+  for 59 of 2,415 test questions in stage 4, and nothing showed it.
+- `read_section` exists because the excerpts held the marked answer for 79.7% of
+  test questions; it is how an assistant looks further for the rest.
+
+Read on this date, from the MCP specification (version 2026-07-28): a tool has a
+name, title, description, input schema, output schema and behaviour hints; a
+failed tool call is a normal result marked as an error, so the assistant can read
+it and try again; the specification does not say how a tool should return a file
+it has written.
+
+Not decided yet: the two clients, whether a tracked change may go into an existing
+Word file, and the model. Nothing has been installed and no model has been called.
+
+## 2026-12-16: stage 5, the server is built; no task has been run
+
+Decided after the drafts were reviewed: the two clients are Claude Code in its
+scripted mode and this project's own client on the Messages API; a tracked change
+goes into a new Word file only; the model is Claude Sonnet 5.5 at effort "medium"
+in both clients. The official MCP Python SDK (`mcp` 2.3.0) was installed into
+`.venv`; it added 15 packages and changed none that were there.
+
+Built:
+
+- `contract_search/tools.py`: the four tools as plain Python.
+- `contract_search/tracked_change.py`: the Word file, three XML parts in a zip,
+  standard library only.
+- `contract_search/mcp_server.py`: the server. Names, descriptions, inputs,
+  results and behaviour hints as in `docs/mcp_tools.md`.
+- `contract_search/mcp_score.py`: the success rule.
+- `contract_search/mcp_ask.py` and `contract_search/mcp_claude_code.py`: the two
+  clients' runners. Each refuses to run the tasks twice.
+
+Checked, on this machine:
+
+- The server was started as its own program and all four tools were called
+  through the SDK's client. Connected in 0.5 seconds. The first search took 14.2
+  seconds (the models load in the background), the next two 0.8 and 0.6. Asked
+  "Which law governs this agreement?" with the Bravatek reseller agreement named
+  in words, the search picked that contract and its 12,000 characters of excerpts
+  held the governing-law sentence (12,974 to 13,129). With no contract given, a
+  question naming Go Call and PageMaster reached the GoCall promotion agreement.
+  An unknown id and a too-long stretch came back as errors the assistant can read.
+- The Word file's `word/document.xml` is valid against the Word schema
+  (ISO/IEC 29500-4 `wml.xsd`, checked with lxml).
+- Word for Mac opened a three-paragraph file with no repair prompt and showed
+  the three clause paragraphs as tracked insertions and the citation as plain
+  text.
+- 340 unit tests pass (242 before this stage).
+
+Not checked:
+
+- **Accepting and rejecting the tracked change in Word.** The copy of Word on
+  this machine is not activated and opens files as view only, so its Track
+  Changes menu has no accept or reject. This is half of a stage 5 done condition
+  and is still open.
+- **Any task.** No model has been called. The Claude Code runner reads the
+  output format as documented; it has not yet read a real run.
+- Claude Desktop.
+
+Three things the build changed or made exact, all before any run:
+
+- A contract named in words is put into the benchmark's sentence, "Consider the
+  <contract>; <question>", for the find-the-contract step, because that wording
+  is what stage 3 measured. A `contract` ending in `.txt` that matches no id is
+  refused instead of searched for.
+- The Word file squeezes runs of white space inside a paragraph. Measured first:
+  in none of the 462 contracts do more than a fifth of lines carry on a sentence
+  from the line above, so a line is a paragraph; 273 contracts have runs of four
+  or more spaces inside sentences.
+- The success rule's range check uses the stretch as the server used it (an end
+  past the contract's end counts as the contract's end), a model turn is one reply
+  from the model, and a required call that returned an error does not count
+  (`docs/mcp_tasks.md`, marked "made exact").
+
+Known difference between the clients: the installed Claude Code (2.1.114) has no
+option to stop at 8 turns, so its turns are counted afterwards; the own client
+stops at 8.
+
