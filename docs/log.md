@@ -1635,3 +1635,72 @@ For stage 6: `results/mcp_own.json` records the Word files' full paths on this
 machine, which include the home folder's name. Decide before publishing whether
 to leave that in.
 
+## 2026-12-16: stage 5, the 30 tasks from Claude Code: 28 of 30
+
+One run, from commit `6c8bda4` with nothing uncommitted. Claude Code 2.1.347 (the
+copy inside the desktop app; the 2.1.114 on the command line was not signed in),
+Claude Sonnet 5.5, effort "medium". `results/mcp_claude_code.json` holds every
+call, result and reply.
+`.venv/bin/python -m contract_search.mcp_score results/mcp_own.json results/mcp_claude_code.json`
+prints, for the two clients:
+
+| Group | Tasks | Own client | Claude Code |
+|---|---|---|---|
+| search | 12 | 11 | 11 |
+| read | 4 | 4 | 4 |
+| cite | 5 | 4 | 4 |
+| tracked change | 4 | 4 | 4 |
+| no tool | 5 | 5 | 5 |
+| all | 30 | 28 | 28 |
+
+| | Own client | Claude Code |
+|---|---|---|
+| Model turns, all tasks | 67 | 73 |
+| Most turns in one task | 4 | 5 |
+| Tool calls that came back as errors | 0 | 3 |
+| Cost | $0.71 | $0.57 as Claude Code reports it |
+
+Both clients failed the same two tasks, 5 and 21, for the reason in the entry
+above: the request names an agreement the collection holds twice, and the search
+returned the signed one where the tasks expected the unsigned form. The same
+result from a second client with its own system prompt says the cause is in the
+task and the tool, not in how one client prompts.
+
+The two counts are the same, so nothing separates the clients on this task list.
+With 30 tasks run once each, a difference of one or two tasks would not have
+separated them either.
+
+What differed:
+
+- **Three calls to a tool by its short name.** Claude Code shows the tools as
+  `mcp__contract-search__read_section` and so on. In tasks 5, 15 and 21 the model
+  once called `read_section` or `get_citation` by the short name; Claude Code
+  answered "No such tool available", and the model called again with the full
+  name. Those calls never reached the server. The likely cause is in this
+  server's wording: its descriptions and error messages name the other tools by
+  their short names ("Call search_contracts ..."). Not changed, so that both
+  runs used the same wording.
+- **Turns.** A model turn is counted here as one reply from the model. Claude
+  Code's own count was one higher in four tasks, where one reply made two calls.
+  No task came near the limit of 8 under either count.
+- **Beside the result:** in Claude Code's run the search returned at least half
+  of the needed clause in 5 of 5 two-step tasks; in the own client's, 4 of 5.
+
+Checked in the record: every task reported Claude Sonnet 5.5 as the only model
+used, every task was offered exactly this server's four tools, and no tool
+result was left unread by the runner.
+
+Stage 5's done conditions: all four tools work from both clients (each tool has
+successful calls in both result files), and success is reported per tool and
+per client for one named model. Still open: the tracked change opens in Word,
+but accepting and rejecting it has not been tried, because the Word on this
+machine is not activated.
+
+Spent on stage 5: $1.38 of Console credit ($0.71 and $0.57 for the two runs,
+$0.10 for the plumbing checks).
+
+Three things to consider after stage 6, none done: return the runner-up
+contracts from `search_contracts`; name sibling tools in a way that survives a
+client's prefix; make the task-list check refuse a request that two contracts
+fit.
+
