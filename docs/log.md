@@ -1924,7 +1924,8 @@ they recorded when they ran; this is the old id for the new one:
 ## 2026-12-17: MIT licence added
 
 The repository was public with no licence, so nobody had a stated right to reuse
-the code. `LICENSE` now puts the code and the writing under MIT. It says that
-the third-party material in `results/` (CUAD contract passages, CC BY 4.0, and
-LegalBench-RAG questions, MIT) keeps its own licence. The README has a short
-licence section, and `pyproject.toml` names the licence.
+the code. `LICENSE` now puts the code and the writing under MIT. The README's
+licence section says that the third-party material in `results/` (CUAD contract
+passages, CC BY 4.0, and LegalBench-RAG questions, MIT) keeps its own licence;
+`LICENSE` holds only the standard text, because GitHub did not recognise the
+licence with that note added to it. `pyproject.toml` names the licence.

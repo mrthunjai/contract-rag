@@ -19,11 +19,3 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
-
----
-
-This licence covers the code and the writing in this repository. It does not
-cover the third-party material held in `results/`: short passages of contract
-text from CUAD (The Atticus Project, CC BY 4.0) and questions from
-LegalBench-RAG (ZeroEntropy, MIT). Those stay under their own licences; the
-"Data and attribution" section of README.md gives the credits and links.
