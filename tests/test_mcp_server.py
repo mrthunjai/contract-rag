@@ -108,6 +108,44 @@ class Server(unittest.TestCase):
             [{"contract": "cuad/beta.txt", "contract_opening": "Lease"}],
         )
 
+    def logged(self, with_questions=False):
+        from contract_search.query_log import QueryLog, read
+
+        path = self.out / "log.jsonl"
+        self.server = build(
+            Library(self.out.parent / "corpus", [A], self.out), lambda: self.search, QueryLog(path, with_questions)
+        )
+        return lambda: read(path)
+
+    def test_every_tool_call_is_noted_in_the_query_log_without_what_was_asked(self):
+        lines = self.logged()
+        self.call("search_contracts", {"question": "Qual é a lei aplicável?", "contract": "supply agreement"})
+        self.call("read_section", {"contract": A, "start": 0, "end": 16})
+        self.call("get_citation", {"contract": A, "quote": "Supply Agreement between"})
+        self.call("clause_as_tracked_change", {"contract": A, "start": 0, "end": 16})
+        self.call("read_section", {"contract": "cuad/none.txt", "start": 0, "end": 5})
+        noted = lines()
+        self.assertEqual(
+            [(line["tool"], line["ok"], line["results"]) for line in noted],
+            [
+                ("search_contracts", True, 1),
+                ("read_section", True, 1),
+                ("get_citation", True, 1),
+                ("clause_as_tracked_change", True, 1),
+                ("read_section", False, 0),
+            ],
+        )
+        for line in noted:
+            self.assertEqual(sorted(line), ["ms", "ok", "results", "time", "tool"])
+        written = (self.out / "log.jsonl").read_text(encoding="utf-8")
+        for private in ("lei aplicável", "supply agreement", "cuad/", "Supply Agreement between"):
+            self.assertNotIn(private, written)
+
+    def test_the_inputs_are_written_only_when_asked_for(self):
+        lines = self.logged(with_questions=True)
+        self.call("search_contracts", {"question": "Qual é a lei aplicável?", "contract": "supply agreement"})
+        self.assertEqual(lines()[0]["inputs"]["question"], "Qual é a lei aplicável?")
+
     def test_only_the_tool_that_writes_a_file_is_marked_as_changing_something(self):
         tools, _ = self.tools()
         marks = {tool.name: tool.annotations.read_only_hint for tool in tools}

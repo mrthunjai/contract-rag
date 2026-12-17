@@ -1,30 +1,154 @@
 # Contract search
 
-Retrieval over public commercial contracts, with every design choice backed by a
-measurement on contracts that were never used for tuning. An MCP server will sit on
-top so any AI assistant can use it.
+Search over public commercial contracts, with an MCP server on top so an AI
+assistant can use it, and every design choice backed by a measurement on
+contracts that were never used for tuning. It runs on your own machine; nothing
+is hosted.
 
-**Status:** stages 1 to 4 of 6 are done; stage 5 (the MCP server) is built, and an assistant using it completed 28 of its 30 tasks from each of two clients (this project's own, and Claude Code), and 28 and 29 in a second run after three changes to the tools; accepting and rejecting the tracked change in Word is still to be checked. Stages 1 and 2: data, scorer, two ways of cutting contracts into passages, keyword search and embedding search, all measured on the tuning contracts (`docs/log.md` has the tables). Stage 3: one setup was chosen on the tuning contracts, committed, and then scored once on the 139 test contracts. It found 63.9% of the marked text within 2,000 characters (95% interval 60.4 to 67.4; 1,224 questions). `docs/log.md` has the full table, `docs/decision_record.md` the choices and what was rejected on one page, and `docs/misses.md` ten failures and why each happened.
+## Results
 
-Stage 4: a model answers the question from the text the search returns, and each answer is graded by looking its quotes up in the contract. The grading rule and the prompt budget were written before any answer existed (`docs/answer_rule.md`), the amount of contract text was picked on tuning contracts, and the test contracts were answered once. On 1,224 questions with an answer and 1,191 whose contract has no such clause, Claude Sonnet 5.5 shown 12,000 characters of excerpts was correct on 59.5% (95% interval 56.1 to 62.9), wrongly refused 21.4% and reported a clause that is not labelled on 16.3%, at $0.0117 a question. Shown the whole contract it was correct on 67.4%, at $0.0523 a question sent fresh and $0.0079 with the contract cached. `docs/context_budget.md` has what is dropped and the trade of accuracy for cost on one page, with Claude Haiku 5.5 beside it.
+Both tables are from one run each on 139 test contracts held back from every
+choice. `python3 -m contract_search.tables` prints them again from the saved
+per-question results, in under a second, with nothing installed.
 
-The contracts are public SEC filings, so the models may have seen them in training.
+**Searching.** A question names a contract in words and asks about it ("Consider
+the reseller agreement between i3 and Bravatek; which law governs it?"). The
+search returns 2,000 characters of contract text, about half a page. *Marked
+text found* is how much of the passage a lawyer marked as the answer is inside
+those 2,000 characters: if 300 characters were marked and 240 come back, that
+question scores 80%. 1,224 questions, searching all 462 contracts.
 
-## Get the data
+| Method | Marked text found | Questions with any of it found |
+|---|---|---|
+| Keyword | 32.8% [29.6, 35.9] | 31.2% [27.6, 34.8] |
+| Embedding | 51.0% [47.6, 54.5] | 50.5% [46.8, 54.2] |
+| Combined | 51.5% [48.1, 55.0] | 51.1% [47.6, 54.8] |
+| Reranked | 63.9% [60.4, 67.4] | 64.3% [60.5, 68.0] |
 
-The data is not in this repository.
+- Embedding against Keyword: +18.2 points [+15.1, +21.5], a real difference.
+- Combined against Embedding: +0.5 points [-0.9, +1.9], no difference shown.
+- Reranked against Combined: +12.4 points [+10.2, +14.7], a real difference.
 
-1. Read the usage terms of CUAD and of LegalBench-RAG (links below).
-2. Download the LegalBench-RAG data from the link in its README.
-3. Put it here so the layout is:
+*Keyword* counts shared words; *Embedding* compares meaning with a small open
+model; *Combined* uses keywords to find the contract and meaning inside it;
+*Reranked* adds a second model that rereads the best 25 passages, and is the
+setup chosen. Numbers in brackets are 95% intervals: the range the figure would
+likely fall in on other contracts like these.
+
+**Answering.** A model is shown either the 12,000 characters the search picks or
+the whole contract, and must quote the answer or say the contract has none.
+*Correct* counts a quote that covers the marked answer (1,224 questions that have
+one); *Wrong refusal* is "not in this contract" when the answer is there; *Made up* is a quote
+offered for a clause the contract does not have (1,191 such questions).
+
+| Model and what it is shown | Correct | Wrong refusal | Made up | Cost per question, each sent on its own |
+|---|---|---|---|---|
+| Claude Sonnet 5.5, 12,000 characters of excerpts | 59.5% [56.1, 62.9] | 21.4% [19.1, 23.9] | 16.3% [14.1, 18.4] | $0.0117 |
+| Claude Sonnet 5.5, whole contract | 67.4% [64.2, 70.5] | 15.4% [13.5, 17.5] | 19.8% [17.2, 22.3] | $0.0522 |
+| Claude Haiku 5.5, 12,000 characters of excerpts | 54.6% [50.9, 58.6] | 26.5% [23.8, 29.2] | 14.9% [12.8, 16.9] | $0.0006 |
+| Claude Haiku 5.5, whole contract | 63.1% [59.6, 66.5] | 18.5% [16.4, 20.8] | 22.7% [20.0, 25.4] | $0.0026 |
+
+With Sonnet, excerpts give up about 8 points of correct answers and cost a
+little over a fifth of sending the whole contract. When many questions about one
+contract are asked within a few minutes, the whole contract becomes the cheaper
+choice too, because it is read back from a cache: $0.0079 a question for Sonnet
+in this run.
+`docs/context_budget.md` has that trade on one page.
+
+**Using the tools.** An assistant given the four MCP tools finished 28 of 30
+written tasks from each of two clients (this project's own and Claude Code).
+`docs/mcp_tasks.md` has the tasks and the rule that decides success.
+
+**Read these numbers with two limits in mind.** The contracts are public SEC
+filings and both datasets are public, so the models may have seen these
+contracts, and perhaps these questions, in training. And the test contracts have
+now been used once; any later change measured on them is no longer a clean test.
+
+`docs/decision_record.md` has the choices and what was rejected on one page,
+`docs/misses.md` ten failures and why each happened, and `docs/log.md` every
+measurement in date order.
+
+## Five-minute setup
+
+Needs Python 3.11 or later and git; no packages.
+
+1. Get the code:
+
+   ```bash
+   git clone https://github.com/mrthunjai/contract-search.git
+   ```
+
+   ```bash
+   cd contract-search
+   ```
+
+2. Get the data. Open the **Data** link at the top of the
+   [LegalBench-RAG README](https://github.com/zeroentropy-ai/legalbenchrag),
+   read the usage terms there, and download the `corpus/cuad` folder and the
+   file `benchmarks/cuad.json` (about 31 MB together). Put them here:
 
    ```text
    data/corpus/cuad/<contract>.txt
    data/benchmarks/cuad.json
    ```
 
-Only the `cuad` part is used. The contract text must be the copy that ships with
-LegalBench-RAG: the answer offsets point into those exact files.
+3. Ask a question:
+
+   ```bash
+   python3 -m contract_search.search "Which law governs the reseller agreement between i3 Integrative Creative Solutions and Bravatek Solutions?"
+   ```
+
+   It prints the contract it picked, the next two candidates, and five excerpts
+   with their places in the contract; the law clause is one of them. This is
+   keyword search only, the weakest row of the first table, because it needs
+   nothing installed.
+
+4. Print the two tables:
+
+   ```bash
+   python3 -m contract_search.tables
+   ```
+
+## The full setup
+
+The chosen search and the MCP server need three packages, two models (about
+2.4 GB) and a vector for every passage, made once: longer than five minutes,
+mostly the download and then several minutes of computing. These are the
+versions the numbers were measured with. Install into a folder inside the
+project so nothing else on the machine changes:
+
+```bash
+python3 -m venv .venv
+```
+
+```bash
+.venv/bin/python -m pip install "sentence-transformers==6.3.0" "numpy==2.5.5" "torch==2.15.0" "mcp==2.3.0"
+```
+
+```bash
+.venv/bin/python -m contract_search.prepare
+```
+
+```bash
+.venv/bin/python -m contract_search.search --full "Which law governs the reseller agreement between i3 Integrative Creative Solutions and Bravatek Solutions?"
+```
+
+To let Claude Code use the tools, from this folder:
+
+```bash
+claude mcp add -e PYTHONPATH="$PWD" contract-search -- "$PWD/.venv/bin/python" -m contract_search.mcp_server
+```
+
+The assistant starts the server itself and talks to it over standard input and
+output. `docs/mcp_tools.md` has the four tools and the setting for Claude Desktop.
+
+**The query log.** Each tool call adds one line to `out/query_log.jsonl`: the
+tool, the time it finished, whether it worked, how many results came back and
+how long it took. What was asked is never written unless the server is started
+with `--log-questions`; `--no-log` turns the log off.
+`python3 -m contract_search.query_log` summarises it.
+
+## Every step again
 
 Stage 4 also needs the original CUAD labels, to know which contracts have no
 clause of a given type. Download `master_clauses.csv` from the
@@ -35,9 +159,10 @@ used revision `a3c393f5d103fd0c516374e4fdff676c8176dcb1`) and put it at:
 data/cuad_labels/master_clauses.csv
 ```
 
-## Run
+Only the `cuad` part of LegalBench-RAG is used. The contract text must be the
+copy that ships with it: the answer offsets point into those exact files.
 
-From this folder, with Python 3.11 or later and no packages installed:
+Each stage can be run again from this folder. With Python 3.11 or later and no packages installed:
 
 ```bash
 python3 -m unittest discover -s tests -v
@@ -63,16 +188,7 @@ The last one takes about six minutes.
 
 ### Embedding search
 
-Embedding search needs two packages and a model. Install them into a folder
-inside the project so nothing else on the machine changes:
-
-```bash
-python3 -m venv .venv
-```
-
-```bash
-.venv/bin/python -m pip install sentence-transformers numpy
-```
+Needs the packages from "The full setup" below.
 
 ```bash
 .venv/bin/python -m contract_search.compare --search embedding
@@ -127,15 +243,9 @@ kept the answer (no model calls, about 15 minutes):
 .venv/bin/python -m contract_search.answer_shown
 ```
 
-### The MCP server
+### The MCP server's tasks
 
-Needs the official MCP Python SDK as well: `pip install "mcp==2.3.0"`.
-
-```bash
-.venv/bin/python -m contract_search.mcp_server
-```
-
-That starts the server, which then waits for an MCP client on its standard input. `docs/mcp_tools.md` describes its four tools and how to connect Claude Code or Claude Desktop. The server needs the data, the saved passage vectors in `cache/` and the two models in `models/` from the steps above; it loads the models in the background and the first search waits for them.
+The server itself is in "The full setup" above. `docs/mcp_tools.md` describes its four tools and how to connect Claude Code or Claude Desktop. The server needs the data, the saved passage vectors in `cache/` and the two models in `models/` from the steps above; it loads the models in the background and the first search waits for them.
 
 `docs/mcp_tasks.md` has the 30 tasks the tools are judged on and the rule that decides success. To run them (each asks a model, so each costs money or plan usage):
 
@@ -147,6 +257,10 @@ That starts the server, which then waits for an MCP client on its standard input
 
 ## Layout
 
+- `contract_search/tables.py`: the two results tables, worked out again from the saved test results.
+- `contract_search/search.py`: one question from the command line, keyword only or with the chosen setup.
+- `contract_search/prepare.py`: the one-time download of the two models and the passage vectors.
+- `contract_search/query_log.py`: the server's query log and its summary.
 - `contract_search/data.py`: loads the questions and the contract text.
 - `contract_search/inspect_data.py`: prints what the data looks like.
 - `contract_search/split.py`: fixes the test contracts in `splits/test_contracts.txt`.
@@ -196,8 +310,35 @@ That starts the server, which then waits for an MCP client on its standard input
 
 ## Data and attribution
 
-- **CUAD**, The Atticus Project, CC BY 4.0. 510 commercial contracts from public
-  SEC filings, labelled by lawyers. https://www.atticusprojectai.org/cuad
-  The questions with no answer are built from its label file, `master_clauses.csv`.
-- **LegalBench-RAG**, ZeroEntropy, code under the MIT licence. Questions with the
-  exact supporting text marked. https://github.com/zeroentropy-ai/legalbenchrag
+This repository holds no contract files and no benchmark files. It does hold
+short passages of contract text and the benchmark's questions inside the saved
+results (`results/`), so both licences below apply to those files.
+
+- **CUAD** (Contract Understanding Atticus Dataset), by The Atticus Project,
+  licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+  510 commercial contracts from public SEC filings, labelled by lawyers.
+  https://www.atticusprojectai.org/cuad. Paper: Hendrycks, Burns, Chen and Ball,
+  "CUAD: An Expert-Annotated NLP Dataset for Legal Contract Review", NeurIPS 2021.
+  Changes made here: the contract text is the copy that ships with LegalBench-RAG;
+  passages in `results/` are cut from it unchanged, with white space sometimes
+  squeezed; the questions with no answer are built from CUAD's label file,
+  `master_clauses.csv`.
+- **LegalBench-RAG**, by ZeroEntropy, under the MIT licence. Questions about
+  those contracts with the exact supporting text marked.
+  https://github.com/zeroentropy-ai/legalbenchrag. Paper: Pipitone and Alami,
+  "LegalBench-RAG: A Benchmark for Retrieval-Augmented Generation in the Legal
+  Domain", 2024. Its notice, which goes with the questions copied into `results/`:
+
+  > Copyright (c) 2025 ZeroEntropy. Permission is hereby granted, free of
+  > charge, to any person obtaining a copy of this software and associated
+  > documentation files (the "Software"), to deal in the Software without
+  > restriction [...] subject to the following conditions: The above copyright
+  > notice and this permission notice shall be included in all copies or
+  > substantial portions of the Software.
+
+  The full text is in its [LICENSE](https://github.com/zeroentropy-ai/legalbenchrag/blob/master/LICENSE).
+  Its README also asks users to agree to the usage policies of the datasets it
+  is built from; only the CUAD part is used here.
+- **Models**: BAAI/bge-small-en-v1.5 (MIT) and BAAI/bge-reranker-v2-m3
+  (Apache 2.0), downloaded by `prepare`, not held here. Answers in `results/`
+  were written by Claude Sonnet 5.5 and Claude Haiku 5.5.

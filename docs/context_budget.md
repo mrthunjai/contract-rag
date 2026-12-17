@@ -60,7 +60,7 @@ whose contract has no such clause. Prices are list prices on 15 December 2026.
 | Setup | Correct | Wrong refusal | Made up | Cost per question |
 |---|---|---|---|---|
 | Sonnet 5.5, 12,000 characters | 59.5% [56.1, 62.9] | 21.4% | 16.3% | $0.0117 |
-| Sonnet 5.5, whole contract | 67.4% [64.2, 70.5] | 15.4% | 19.8% | $0.0523 sent fresh; $0.0079 as run |
+| Sonnet 5.5, whole contract | 67.4% [64.2, 70.5] | 15.4% | 19.8% | $0.0522 sent fresh; $0.0079 as run |
 | Haiku 5.5, 12,000 characters | 54.6% [50.9, 58.6] | 26.5% | 14.9% | $0.0006 |
 | Haiku 5.5, whole contract | 63.1% [59.6, 66.5] | 18.5% | 22.7% | $0.0026 sent fresh; $0.0005 as run |
 
@@ -71,7 +71,7 @@ fraction of the price.
 
 **The trade recorded.** With Sonnet, excerpts give up 7.9 points of correct
 answers [+5.7, +10.1] and cost $0.0117 a question where the whole contract sent
-fresh costs $0.0523: a little over a fifth of the price. That is the choice
+fresh costs $0.0522: a little over a fifth of the price. That is the choice
 when questions arrive one at a time or are spread over many contracts.
 
 **When there is no trade.** From about 7 questions on a contract of average

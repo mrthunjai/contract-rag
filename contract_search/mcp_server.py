@@ -29,6 +29,7 @@ from mcp.types import CallToolResult, ResourceLink, TextContent, ToolAnnotations
 from pydantic import Field
 
 from contract_search.answers import MIN_QUOTE
+from contract_search.query_log import QueryLog
 from contract_search.tools import (
     SEARCH_MAX,
     SEARCH_MIN,
@@ -168,8 +169,15 @@ def _reported(tool: Callable) -> Callable:
     return run
 
 
-def build(library: Library, get_search: Callable[[], Search]) -> MCPServer:
-    """The server. `get_search` is called when a search is first needed."""
+def build(
+    library: Library, get_search: Callable[[], Search], log: QueryLog | None = None
+) -> MCPServer:
+    """The server. `get_search` is called when a search is first needed.
+
+    Every call is noted in `log` (contract_search/query_log.py); without one,
+    nothing is written.
+    """
+    log = log or QueryLog(None)
     server = MCPServer(NAME, instructions=INSTRUCTIONS, log_level="WARNING")
     reads = ToolAnnotations(
         read_only_hint=True, destructive_hint=False, idempotent_hint=True, open_world_hint=False
@@ -206,12 +214,20 @@ def build(library: Library, get_search: Callable[[], Search]) -> MCPServer:
             ),
         ] = SEARCH_MAX,
     ) -> SearchResult:
-        return get_search().search(question, contract, max_characters)
+        inputs = {"question": question, "contract": contract, "max_characters": max_characters}
+        return log.around(
+            "search_contracts",
+            inputs,
+            lambda: get_search().search(question, contract, max_characters),
+        )
 
     @server.tool(title="Read part of a contract", description=READ, annotations=reads)
     @_reported
     def read_section(contract: ContractId, start: Start, end: End) -> Section:
-        return library.read_section(contract, start, end)
+        inputs = {"contract": contract, "start": start, "end": end}
+        return log.around(
+            "read_section", inputs, lambda: library.read_section(contract, start, end)
+        )
 
     @server.tool(title="Check a quote and cite it", description=CITE, annotations=reads)
     @_reported
@@ -225,14 +241,20 @@ def build(library: Library, get_search: Callable[[], Search]) -> MCPServer:
             ),
         ],
     ) -> Citation:
-        return library.get_citation(contract, quote)
+        inputs = {"contract": contract, "quote": quote}
+        return log.around("get_citation", inputs, lambda: library.get_citation(contract, quote))
 
     @server.tool(title="Clause as a Word tracked change", description=TRACK, annotations=writes)
     @_reported
     def clause_as_tracked_change(
         contract: ContractId, start: Start, end: End
     ) -> Annotated[CallToolResult, TrackedChange]:
-        made = library.clause_as_tracked_change(contract, start, end)
+        inputs = {"contract": contract, "start": start, "end": end}
+        made = log.around(
+            "clause_as_tracked_change",
+            inputs,
+            lambda: library.clause_as_tracked_change(contract, start, end),
+        )
         return CallToolResult(
             content=[
                 TextContent(type="text", text=json.dumps(made, indent=2)),
@@ -268,6 +290,18 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--data", type=Path, default=ROOT / "data")
     parser.add_argument("--out", type=Path, default=ROOT / "out" / "tracked_changes")
+    parser.add_argument(
+        "--log",
+        type=Path,
+        default=ROOT / "out" / "query_log.jsonl",
+        help="where each tool call is noted: tool, time, result count (never the question)",
+    )
+    parser.add_argument("--no-log", action="store_true", help="write no query log")
+    parser.add_argument(
+        "--log-questions",
+        action="store_true",
+        help="also write each call's inputs to the log (off by default)",
+    )
     args = parser.parse_args()
 
     # The models are already on this machine; never go looking for them online.
@@ -280,12 +314,25 @@ def main() -> None:
 
     contracts = contracts_in(load_questions(args.data / "benchmarks" / "cuad.json"))
     library = Library(args.data / "corpus", contracts, args.out)
-    get_search = lazily(
-        lambda: load_search(library, args.data, ROOT / "models", ROOT / "cache")
-    )
-    # Start loading the two models now, so the first search does not wait for all of it.
-    threading.Thread(target=get_search, daemon=True).start()
-    build(library, get_search).run()
+    from contract_search.prepare import missing
+
+    if lacking := missing(ROOT):
+        # The other three tools need only the contract text, so the server still
+        # starts; a search says what has to be done first.
+        def get_search() -> Search:
+            raise Problem(
+                "The search is not ready on this machine: " + "; ".join(lacking) + " missing. "
+                "The person running the server has to run "
+                "`.venv/bin/python -m contract_search.prepare` once."
+            )
+    else:
+        get_search = lazily(
+            lambda: load_search(library, args.data, ROOT / "models", ROOT / "cache")
+        )
+        # Start loading the two models now, so the first search does not wait for all of it.
+        threading.Thread(target=get_search, daemon=True).start()
+    log = QueryLog(None if args.no_log else args.log, with_questions=args.log_questions)
+    build(library, get_search, log).run()
 
 
 if __name__ == "__main__":

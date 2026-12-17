@@ -1831,3 +1831,59 @@ no tool result was left unread, and neither new file holds a home folder's name.
 Spent on stage 5 in all: $2.81 of Console credit ($1.28 the first two runs,
 $1.43 these two, $0.10 the plumbing checks).
 
+
+## 2026-12-17: stage 6 begins: query log, one command for the tables, setup guide
+
+The server is not hosted and will not be: it runs on the user's own machine and
+the assistant starts it. Stage 6 builds what someone else needs to run it and
+check the numbers.
+
+**Query log** (`contract_search/query_log.py`). Each tool call adds one line to
+`out/query_log.jsonl`: the time the call finished, the tool, whether it worked,
+a result count (excerpts for a search, places found for a quote, 1 for a stretch
+read or a file written, 0 for a failure) and the time taken. What was asked is
+not written: a question about a contract can itself be private, and a log for
+seeing how the tools are used does not need it. `--log-questions` adds the
+inputs for someone studying their own use; `--no-log` turns it off. A log that
+cannot be written does not stop the tool. Checked through a real MCP client
+over stdio: a search, a read, a citation and a call with an unknown id gave four
+lines with the right counts and failures, and none of the question's words.
+
+**One command for both tables** (`python3 -m contract_search.tables`). It reads
+the per-question outcomes both test runs saved and works every rate and
+interval out again with the same code the runs used, then checks each figure
+against what the run itself reported and fails if one differs. It does not run
+the search or ask the questions again: both scripts refuse a second test run,
+and the second answer run would cost about $50. Every figure matched; it takes
+under a second with no packages.
+
+**A correction it turned up.** The whole-contract cost for Sonnet sent fresh was
+written as $0.0523 a question (the 2026-12-15 entry and `docs/context_budget.md`).
+$126.18 over 2,415 questions is $0.05225, which is $0.0522. Fixed in
+`docs/context_budget.md`; the older entry above is left as written.
+
+**Command-line search** (`python3 -m contract_search.search`). Without
+`--full` it is keyword search for every step and no reranker, so a new reader
+sees a result with nothing installed; it is the weakest row of the search table
+and says so when it prints. With `--full` it is the chosen setup. On "Which law
+governs the reseller agreement between i3 Integrative Creative Solutions and
+Bravatek Solutions?" both pick the right contract and the governing-law clause
+is among the keyword excerpts.
+
+**One-time preparation** (`python3 -m contract_search.prepare`). Downloads the
+two models and saves the passage vectors, so the server only reads what is on
+the machine. The server now starts even when these are missing: reading,
+citing and the tracked change need only the contract text, and a search says
+what to run first.
+
+**README.** Now opens with the two results tables, then a five-minute setup
+(clone, the CUAD part of the LegalBench-RAG data, one search, the tables), then
+the full setup and the MCP server. It states that the models may have seen
+these public contracts in training. Attribution is fuller: the saved results
+hold short contract passages and the benchmark's questions, so CUAD's CC BY 4.0
+terms (credit, licence link, changes made) and LegalBench-RAG's MIT notice
+(copyright line, read from its LICENSE file today) are both given.
+
+Still open for stage 6: one other person following the guide on a clean
+machine; and making the repository public, which first needs it recreated so
+the older commits holding a local folder name do not go with it.
