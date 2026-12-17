@@ -1,0 +1,158 @@
+"""Read a contract file into plain text, remembering where each page starts.
+
+Three kinds of file are read:
+
+- Plain text (.txt): read as UTF-8.
+- Word (.docx): a zip archive of XML files (see tracked_change.py). The text
+  is in word/document.xml, one <w:p> element per paragraph. Read with the
+  standard library only. Text a tracked change deleted (<w:delText>) is left
+  out; text it inserted is kept, so the result is the document as it would
+  read with every change accepted. Headers, footers and footnotes are left out.
+- PDF (.pdf): read with pypdf, page by page. A PDF made from a scan holds
+  pictures of the pages and no text; it is refused rather than searched as an
+  empty file. Reading text out of pictures (OCR) is not part of this project.
+
+Every reader returns the text and the character position where each page
+starts, so a citation can say which page a passage is on. A Word or text
+file has no fixed pages and counts as one page.
+"""
+
+from __future__ import annotations
+
+import bisect
+import zipfile
+from dataclasses import dataclass
+from pathlib import Path
+from xml.etree import ElementTree
+
+KINDS = (".txt", ".docx", ".pdf")
+
+# A file larger than this is not a contract this project expects; refusing it
+# also stops a small zip that unpacks to something enormous.
+MAX_BYTES = 50 * 2**20
+
+# A PDF page with fewer letters than this, on average, is taken to be a picture.
+LETTERS_PER_PAGE = 100
+
+_W = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
+
+
+class Unreadable(ValueError):
+    """The file cannot be read into text; the message says why, for a person."""
+
+
+@dataclass(frozen=True)
+class Read:
+    text: str
+    # Character position where each page starts; the first is always 0.
+    page_starts: tuple[int, ...]
+    kind: str
+
+    def page_of(self, position: int) -> int:
+        """The page (counted from 1) that holds the character at `position`."""
+        return bisect.bisect_right(self.page_starts, position)
+
+
+def _tidy(text: str) -> str:
+    # One kind of line ending, every other kind of space an ordinary space, and
+    # no characters that cannot be shown. The spaces must come first: Python
+    # counts a non-breaking space as "not printable", and many PDFs put one
+    # between every pair of words, so dropping it would run the words together.
+    text = text.replace("\r\n", "\n").replace("\r", "\n").replace("\f", "\n")
+    text = "".join(" " if c.isspace() and c not in "\n\t" else c for c in text)
+    return "".join(c for c in text if c in "\n\t" or c.isprintable())
+
+
+def read_txt(path: Path) -> Read:
+    try:
+        text = path.read_bytes().decode("utf-8-sig")
+    except UnicodeDecodeError as error:
+        raise Unreadable(f"{path.name} is not UTF-8 text.") from error
+    return Read(_tidy(text), (0,), "txt")
+
+
+def _paragraph_text(paragraph: ElementTree.Element) -> str:
+    parts = []
+    for element in paragraph.iter():
+        tag = element.tag
+        if tag == _W + "t" and element.text:
+            parts.append(element.text)
+        elif tag == _W + "tab":
+            parts.append("\t")
+        elif tag in (_W + "br", _W + "cr"):
+            parts.append("\n")
+        # <w:delText> (deleted by a tracked change) is not <w:t>, so it is skipped.
+    return "".join(parts)
+
+
+def read_docx(path: Path) -> Read:
+    try:
+        with zipfile.ZipFile(path) as archive:
+            info = archive.getinfo("word/document.xml")
+            if info.file_size > MAX_BYTES:
+                raise Unreadable(f"{path.name} is too large to be read as a contract.")
+            root = ElementTree.fromstring(archive.read(info))
+    except (zipfile.BadZipFile, KeyError) as error:
+        raise Unreadable(f"{path.name} is not a Word .docx file.") from error
+    except ElementTree.ParseError as error:
+        raise Unreadable(f"{path.name} is damaged: its text could not be read.") from error
+    body = root.find(_W + "body")
+    if body is None:
+        raise Unreadable(f"{path.name} has no document body.")
+    # Paragraphs in reading order, tables included; nested paragraphs are not
+    # counted twice because a paragraph never holds another one.
+    lines = [_paragraph_text(p) for p in body.iter(_W + "p")]
+    return Read(_tidy("\n".join(lines)), (0,), "docx")
+
+
+def read_pdf(path: Path) -> Read:
+    try:
+        from pypdf import PdfReader
+        from pypdf.errors import PdfReadError
+    except ImportError as error:
+        raise Unreadable(
+            "Reading PDF files needs the pypdf package; see 'Your own contracts' in the README."
+        ) from error
+    try:
+        reader = PdfReader(path)
+        if reader.is_encrypted and not reader.decrypt(""):
+            raise Unreadable(f"{path.name} is protected by a password.")
+        pages = [page.extract_text() or "" for page in reader.pages]
+    except PdfReadError as error:
+        raise Unreadable(f"{path.name} is damaged or not a PDF.") from error
+    if not pages:
+        raise Unreadable(f"{path.name} has no pages.")
+    letters = sum(c.isalpha() for page in pages for c in page)
+    if letters < LETTERS_PER_PAGE * len(pages):
+        raise Unreadable(
+            f"{path.name} looks like a scan: its {len(pages)} pages hold "
+            f"{letters} letters of text. Text in pictures cannot be read here; "
+            "a PDF saved from a word processor, or the Word file, can."
+        )
+    starts, text = [], ""
+    for page in pages:
+        starts.append(len(text))
+        text += _tidy(page)
+        if not text.endswith("\n"):
+            text += "\n"
+    return Read(text, tuple(starts), "pdf")
+
+
+def read_contract(path: Path) -> Read:
+    """Read a .txt, .docx or .pdf file; anything else, or an empty result, is refused."""
+    path = Path(path)
+    if not path.is_file():
+        raise Unreadable(f"There is no file at {path}.")
+    if path.stat().st_size > MAX_BYTES:
+        raise Unreadable(f"{path.name} is too large to be read as a contract.")
+    kind = path.suffix.lower()
+    readers = {".txt": read_txt, ".docx": read_docx, ".pdf": read_pdf}
+    if kind not in readers:
+        raise Unreadable(
+            f"{path.name} is a {kind or 'file with no extension'}; "
+            "only .txt, .docx and .pdf files can be added."
+        )
+    read = readers[kind](path)
+    if not read.text.strip():
+        raise Unreadable(f"{path.name} holds no text.")
+    return read

@@ -1929,3 +1929,99 @@ licence section says that the third-party material in `results/` (CUAD contract
 passages, CC BY 4.0, and LegalBench-RAG questions, MIT) keeps its own licence;
 `LICENSE` holds only the standard text, because GitHub did not recognise the
 licence with that note added to it. `pyproject.toml` names the licence.
+
+## 2026-12-17: stage 7 planned: your own contracts
+
+A person points the server at contracts of their own and searches, reads and
+cites them like the benchmark contracts. Decided before any code:
+
+- **Formats.** PDF with a text layer, Word `.docx`, plain `.txt`. A scanned PDF
+  (pictures of pages, no text) is refused with a message saying why; no OCR in
+  this stage.
+- **PDF reader.** pypdf 7.4.0: BSD-3 licence, pure Python, no other packages.
+  PyMuPDF is ruled out because its AGPL licence clashes with this project's MIT
+  licence; pdfplumber (MIT, three more packages) is the fallback only if pypdf
+  measures badly. Word and text files need nothing installed.
+- **Where they live.** `my_contracts/` inside the project, ignored by git: the
+  original file, its text, and where each page starts. The query log never
+  records file names or text.
+- **Kept apart, and searched first.** A contract is an agreement between its own
+  parties, and a question is about one contract. So your contracts are a second
+  collection with their own small index, never mixed with the 462. Once any are
+  added, a search looks in yours unless it asks for the benchmark. Within yours
+  the same two steps apply: find the contract the question names, then search
+  inside it. Questions across all of your contracts at once are not part of
+  this stage.
+- **How a contract gets in.** `python3 -m contract_search.add_contract <file>`,
+  and the same as an MCP tool, so an assistant can add one when asked.
+- **Page numbers.** Citations from a PDF also give the page.
+- **What is measured.** CUAD publishes the original PDFs of its contracts with
+  the same lawyer-marked answers. On the 323 tuning contracts: the share of
+  marked answers still found in the text read from the PDF, and search recall
+  at 2,000 characters from PDF text against clean text on the same questions.
+  Reader fixes are made on tuning contracts only; then both run once on the
+  test contracts. Then 20 questions, written and marked by hand before any
+  search, on three public contracts filed in 2022 or later.
+
+## 2026-12-17: stage 7a and 7b: reading files, and what PDF reading loses
+
+**Set-up, with your approval.** pypdf 7.4.0 installed into `.venv` only.
+`CUAD_v1.zip` downloaded from Zenodo record 4595826 into `data/` (not
+committed): 105,883,672 bytes, MD5 `c38f490a984420b8a62600db401fafd5`, both as
+Zenodo lists them. Checked before unpacking: no absolute or `..` paths, no
+links. It holds 510 PDFs. All 462 benchmark contracts have one: 460 by the same
+name; one differs only in how its accented letter is stored and in a `.PDF`
+ending, and one PDF name adds "_Option Agreement".
+
+**Readers** (`contract_search/readers.py`). Text as UTF-8; Word from
+`word/document.xml` with the standard library, tracked deletions left out and
+insertions kept; PDF with pypdf page by page, keeping where each page starts.
+A PDF averaging fewer than 100 letters a page is refused as a scan. Tests
+build their own Word and PDF files.
+
+**Measured on the 323 tuning contracts, 2,818 questions.** The PDF text and the
+clean text are lined up word by word; a marked character survives if its word
+lines up.
+
+| | |
+|---|---|
+| PDFs refused as scans | 0 of 323 |
+| Marked answer text still there in the PDF text | 98.4% [98.2, 98.5] |
+| Questions keeping all of it | 62.4% |
+| Questions keeping none of it | 0.0% |
+
+**A bug this caught.** The first run said 66.5%, with 59 contracts losing every
+answer. Reading one showed the words run together ("ThisDistributorAgreement").
+The cause was the reader, not pypdf: those PDFs put a non-breaking space between
+words, the clean-up step dropped every character Python calls not printable,
+and Python counts a non-breaking space as not printable. Every kind of space now
+becomes an ordinary space first, with a test. The figure above is after the fix.
+
+**Search on PDF text, same 2,818 tuning questions.** The chosen search, run on
+the text read from the PDFs; found characters counted against the whole marked
+answer in the clean text, so what reading lost counts as not found. Clean-text
+figures are from the saved rehearsal run (commit `ab72a42`, same search and
+scorer).
+
+| Method | Clean text | PDF text |
+|---|---|---|
+| Keyword | 36.1% | 34.9% [33.0, 36.8] |
+| Embedding | 53.9% | 50.2% [47.9, 52.4] |
+| Combined | 54.9% | 50.6% [48.4, 52.9] |
+| Reranked (chosen) | 67.0% | 60.7% [58.4, 62.9] |
+
+Clean minus PDF for the chosen setup: +6.3 points [+4.9, +7.7], a real loss.
+Reading loses only 1.6% of the answer text, so most of the loss is in search.
+Where it goes:
+
+- Step 1 picks the wrong contract for 42 of 2,818 questions on PDF text,
+  against 25 on clean text: well under one point.
+- PDF text is cut into fewer, longer passages (57,547 against 69,626; median
+  451 characters against 403). PDF text keeps a line break at the end of every
+  printed line and loses the blank lines between paragraphs that the sentence
+  cutter uses, so passages run across headings and list items, and fewer fit in
+  2,000 characters.
+
+**Next.** Try rebuilding paragraphs in PDF text before cutting (join lines
+inside a paragraph, keep breaks before headings and numbered items), measured
+on these tuning contracts only. Then run once on the test contracts.
