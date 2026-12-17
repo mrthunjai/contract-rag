@@ -187,9 +187,9 @@ activated and opens files as view only.
 
 ## Changed after the task runs (17 December 2026)
 
-Both clients had run the 30 tasks by then (`docs/log.md`, 16 December). The
-results are kept as they are, and the tasks have not been run again, so what
-these two changes do to the success count is not measured.
+Both clients had run the 30 tasks by then (`docs/log.md`, 16 December). Those
+results are kept as they are. The tasks were then run once more on the changed
+tools, as a separate result; what that showed is under each change.
 
 - **A search names the next-best contracts.** Both clients failed the same two
   tasks because the collection holds one agreement twice and nothing in the
@@ -198,13 +198,19 @@ these two changes do to the success count is not measured.
   25 times, and all 25 times the right contract was the second
   (`python3 -m contract_search.runner_up`); two leaves room for an agreement
   held three times. The contract that is searched is still the first pick, the
-  step stage 3 measured.
+  step stage 3 measured. In the second run, the answers to both tasks about
+  that agreement said, from both clients, that the collection holds two
+  versions and which one was read; in the first run none did.
 - **No tool is named by its bare name in anything the assistant reads.** Claude
   Code shows the tools as `mcp__contract-search__read_section` and so on. Three
   times in its run the model called `read_section` or `get_citation` by the
   short name and was told there was no such tool. The descriptions and error
   messages used the short names; they now say what the tool does ("this
-  server's search tool"). That this was the cause is likely, not shown.
+  server's search tool"). The second run still had two such calls from Claude
+  Code (three before), so the wording was not the cause, or not the only one.
+  Each of the five came with a malformed input as well (a number sent as text,
+  or no input at all), and the own client, which shows the short names, had
+  none in either run. The model recovered on the next call every time.
 
 ## Connecting a client
 

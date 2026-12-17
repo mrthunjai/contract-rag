@@ -1775,3 +1775,59 @@ Nine of the twenty commits still hold the home folder's name in their files. The
 repository is private, and it is to be recreated before it is published, which
 clears the history in one step. Until then the history is not rewritten.
 
+## 2026-12-17: the 30 tasks once more, on the changed tools
+
+Decided: run the tasks again from both clients to see what the changes of this
+date do. The first runs stay the result of stage 5; these are saved beside them
+as `results/mcp_own_after_changes.json` and
+`results/mcp_claude_code_after_changes.json`. Both from commit `4443118` with
+nothing uncommitted, Claude Sonnet 5.5, effort "medium", Claude Code 2.1.347.
+The task list and the success rule are the ones of 16 December.
+
+| Group | Tasks | Own, before | Own, after | Claude Code, before | Claude Code, after |
+|---|---|---|---|---|---|
+| search | 12 | 11 | 11 | 11 | 12 |
+| read | 4 | 4 | 4 | 4 | 4 |
+| cite | 5 | 4 | 4 | 4 | 4 |
+| tracked change | 4 | 4 | 4 | 4 | 4 |
+| no tool | 5 | 5 | 5 | 5 | 5 |
+| all | 30 | 28 | 28 | 28 | 29 |
+
+| | Own, before | Own, after | Claude Code, before | Claude Code, after |
+|---|---|---|---|---|
+| Model turns, all tasks | 67 | 69 | 73 | 74 |
+| Most turns in one task | 4 | 4 | 5 | 5 |
+| Tool calls that came back as errors | 0 | 0 | 3 | 2 |
+| Cost | $0.71 | $0.80 | $0.57 | $0.63 |
+
+What the second run shows:
+
+- **Nothing broke.** Every task that succeeded before succeeded again, from both
+  clients.
+- **The count did not improve because of the changes.** Tasks 5 and 21 still
+  fit two contracts. Claude Code's task 5 succeeded this time only because its
+  wording of the search happened to bring the unsigned form first. One task out
+  of 30 moving on a reworded search is chance, not an effect.
+- **The next-best contracts were used.** In all four answers to tasks 5 and 21
+  (two tasks, two clients) the assistant said the collection holds two versions
+  of the agreement and which one it read. In the first runs none of the four
+  did. In Claude Code's task 5 it also searched the second version by its id
+  before answering. This is the change doing what it was for: the reader is told
+  there are two.
+- **The short tool names were not caused by the wording.** Claude Code's run had
+  two more calls to a tool by its short name (tasks 18 and 21), after three in
+  the first run, although no wording names a tool that way any more. All five
+  carried a malformed input as well: a position sent as text, or no input. The
+  own client, where the short names are the real names, had no failed call in
+  either run. So this looks like a slip the model makes under Claude Code's
+  longer names, which it corrects on the next call. The earlier entry's guess
+  that the descriptions caused it is withdrawn; the wording change stays because
+  it does no harm.
+- **Cost** rose about a tenth, as each search result is now a little longer.
+
+Checked in the records: every task reports Claude Sonnet 5.5 as the only model,
+no tool result was left unread, and neither new file holds a home folder's name.
+
+Spent on stage 5 in all: $2.81 of Console credit ($1.28 the first two runs,
+$1.43 these two, $0.10 the plumbing checks).
+
