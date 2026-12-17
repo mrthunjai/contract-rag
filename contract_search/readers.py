@@ -20,6 +20,7 @@ file has no fixed pages and counts as one page.
 from __future__ import annotations
 
 import bisect
+import re
 import zipfile
 from dataclasses import dataclass
 from pathlib import Path
@@ -61,6 +62,54 @@ def _tidy(text: str) -> str:
     text = text.replace("\r\n", "\n").replace("\r", "\n").replace("\f", "\n")
     text = "".join(" " if c.isspace() and c not in "\n\t" else c for c in text)
     return "".join(c for c in text if c in "\n\t" or c.isprintable())
+
+
+# A line starting like this begins a new paragraph: a numbered clause ("1.",
+# "2.3", "4)"), a lettered or roman item ("(a)", "(iv)"), a heading word, or a
+# bullet. A plain number followed by a space ("2017 between") does not count.
+_NEW_ITEM = re.compile(
+    r"^\s*(?:\d+\.(?:\d+\.?)*\s|\d+\)\s|\([a-zA-Z]{1,2}\)\s|\([ivxlcIVXLC]{1,6}\)\s"
+    r"|(?:ARTICLE|Article|SECTION|Section|EXHIBIT|Exhibit|SCHEDULE|Schedule|ANNEX|Annex)\b"
+    r"|[•●▪◦‣]\s)"
+)
+# A line shorter than this share of the page's full-width line ends a paragraph:
+# it is a paragraph's last line, a heading, or part of an address or signature.
+SHORT_LINE = 0.75
+
+
+def rebuild_paragraphs(page: str) -> str:
+    """Join a PDF page's printed lines back into paragraphs, one per line.
+
+    A PDF stores where each printed line goes, not where paragraphs are, so its
+    text has a line break every hundred characters or so, mid-sentence. The
+    search cuts text into sentences at line breaks, so those breaks are removed
+    inside a paragraph. A paragraph ends at a blank line, after a short line, or
+    before a line that starts a numbered item or heading.
+    """
+    lines = [line.strip() for line in page.split("\n")]
+    widths = sorted(len(line) for line in lines if line)
+    if not widths:
+        return ""
+    # The full-width line: most lines in a paragraph are about this long.
+    full = widths[int(0.9 * (len(widths) - 1))]
+    paragraphs: list[str] = []
+    current: list[str] = []
+    for number, line in enumerate(lines):
+        if not line:
+            if current:
+                paragraphs.append(" ".join(current))
+                current = []
+            continue
+        if current and _NEW_ITEM.match(line):
+            paragraphs.append(" ".join(current))
+            current = []
+        current.append(line)
+        if len(line) < SHORT_LINE * full:
+            paragraphs.append(" ".join(current))
+            current = []
+    if current:
+        paragraphs.append(" ".join(current))
+    return "\n".join(paragraphs)
 
 
 def read_txt(path: Path) -> Read:
@@ -105,7 +154,7 @@ def read_docx(path: Path) -> Read:
     return Read(_tidy("\n".join(lines)), (0,), "docx")
 
 
-def read_pdf(path: Path) -> Read:
+def read_pdf(path: Path, paragraphs: bool = True) -> Read:
     try:
         from pypdf import PdfReader
         from pypdf.errors import PdfReadError
@@ -132,14 +181,18 @@ def read_pdf(path: Path) -> Read:
     starts, text = [], ""
     for page in pages:
         starts.append(len(text))
-        text += _tidy(page)
+        page = _tidy(page)
+        text += rebuild_paragraphs(page) if paragraphs else page
         if not text.endswith("\n"):
             text += "\n"
     return Read(text, tuple(starts), "pdf")
 
 
-def read_contract(path: Path) -> Read:
-    """Read a .txt, .docx or .pdf file; anything else, or an empty result, is refused."""
+def read_contract(path: Path, paragraphs: bool = True) -> Read:
+    """Read a .txt, .docx or .pdf file; anything else, or an empty result, is refused.
+
+    `paragraphs` False keeps a PDF's printed lines as they are (for measuring).
+    """
     path = Path(path)
     if not path.is_file():
         raise Unreadable(f"There is no file at {path}.")
@@ -152,7 +205,7 @@ def read_contract(path: Path) -> Read:
             f"{path.name} is a {kind or 'file with no extension'}; "
             "only .txt, .docx and .pdf files can be added."
         )
-    read = readers[kind](path)
+    read = read_pdf(path, paragraphs) if kind == ".pdf" else readers[kind](path)
     if not read.text.strip():
         raise Unreadable(f"{path.name} holds no text.")
     return read

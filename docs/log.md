@@ -2037,3 +2037,34 @@ the package name in `pyproject.toml` changed to match. Three internal names stay
 the Python package `contract_search`, the MCP server's id `contract-search`
 (the recorded task runs and their scoring use the tool names it gives) and the
 author name on tracked changes. Entries above keep the old name as written.
+
+## 2026-12-18: rebuilding paragraphs in PDF text
+
+The reader now joins a PDF page's printed lines back into paragraphs before the
+text is cut into passages (`rebuild_paragraphs` in `readers.py`). A paragraph
+ends at a blank line, after a line shorter than three quarters of the page's
+full-width line, or before a line that starts a numbered clause, a lettered or
+roman item, a heading word (Article, Section, Exhibit, Schedule, Annex) or a
+bullet. A year or an amount at the start of a line does not start a paragraph.
+The rules were set by reading PDF text, before measuring; the two thresholds were
+not tuned.
+
+Same 2,818 tuning questions, same search and scorer as the entry above:
+
+| Method | Clean text | PDF, printed lines | PDF, paragraphs rebuilt |
+|---|---|---|---|
+| Keyword | 36.1% | 34.9% | 35.0% [33.0, 36.9] |
+| Embedding | 53.9% | 50.2% | 52.0% [49.8, 54.2] |
+| Combined | 54.9% | 50.6% | 53.0% [50.8, 55.1] |
+| Reranked (chosen) | 67.0% | 60.7% | 64.7% [62.4, 66.7] |
+
+For the chosen setup, rebuilt minus printed lines: +3.9 points [+2.9, +4.9]
+(paired by question; 862 questions better, 658 worse). Clean minus PDF falls
+from +6.3 to +2.3 points [+1.3, +3.4]. Rebuilding paragraphs is kept as the
+reader's default; `--printed-lines` reruns the first version.
+
+The run was paused for about four hours while the laptop slept; sleep freezes
+the process, so the result is unaffected.
+
+**Next.** Run once on the 139 test contracts with paragraphs rebuilt, then the
+`add_contract` tool (stage 7c).

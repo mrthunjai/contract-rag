@@ -42,7 +42,7 @@ from contract_search.data import Question, Span
 
 PDF_DIR = Path("data/cuad_pdfs")
 TEXT_DIR = Path("cache/pdf_text")
-RESULT = {"tuning": Path("cache/pdf_loss_tuning.json"), "test": Path("results/pdf_loss_test.json")}
+RESULT = {"tuning": Path("cache/pdf_loss_tuning_{variant}.json"), "test": Path("results/pdf_loss_test.json")}
 REHEARSAL = Path("cache/tuning_run.json")
 _WORD = re.compile(r"\S+")
 
@@ -154,7 +154,9 @@ def pdf_question(question: Question, alignments: dict[str, Alignment]) -> tuple[
     return Question(question.query, tuple(spans)), kept
 
 
-def read_pdfs(pairs: dict[str, str], pdf_dir: Path, text_dir: Path) -> tuple[dict[str, str], dict[str, str]]:
+def read_pdfs(
+    pairs: dict[str, str], pdf_dir: Path, text_dir: Path, paragraphs: bool = True
+) -> tuple[dict[str, str], dict[str, str]]:
     """Read each PDF (or reuse the text saved last time). Returns texts and refusals by contract."""
     from contract_search.readers import Unreadable, read_contract
 
@@ -170,7 +172,7 @@ def read_pdfs(pairs: dict[str, str], pdf_dir: Path, text_dir: Path) -> tuple[dic
             continue
         saved.parent.mkdir(parents=True, exist_ok=True)
         try:
-            text = read_contract(pdf_dir / pdf_name).text
+            text = read_contract(pdf_dir / pdf_name, paragraphs).text
         except Unreadable as reason:
             refused[contract] = str(reason)
             refusal.write_text(str(reason), encoding="utf-8")
@@ -187,7 +189,14 @@ def main() -> None:
     parser.add_argument("--split", choices=("tuning", "test"), required=True)
     parser.add_argument("--data", type=Path, default=Path("data"))
     parser.add_argument("--survival-only", action="store_true", help="skip the search; part 1 only")
+    parser.add_argument(
+        "--printed-lines",
+        action="store_true",
+        help="keep each PDF's printed lines instead of rebuilding paragraphs (the first version)",
+    )
     args = parser.parse_args()
+    variant = "lines" if args.printed_lines else "paragraphs"
+    text_dir = TEXT_DIR.with_name(f"{TEXT_DIR.name}_{variant}")
 
     import statistics
 
@@ -205,7 +214,7 @@ def main() -> None:
 
     pdf_dir = args.data / "cuad_pdfs"
     pairs = pair_pdfs(every, sorted(p.name for p in pdf_dir.glob("*") if p.suffix.lower() == ".pdf"))
-    texts, refused = read_pdfs(pairs, pdf_dir, TEXT_DIR)
+    texts, refused = read_pdfs(pairs, pdf_dir, text_dir, not args.printed_lines)
     alignments = {
         contract: align(read_contract(args.data / "corpus", contract), texts[contract])
         for contract in group_contracts
@@ -233,6 +242,7 @@ def main() -> None:
           f"with none of it: {sum(s == 0 for s in kept_share) / len(group):.1%}")
     result = {
         "split": args.split,
+        "pdf_text": variant,
         "questions": len(group),
         "contracts": len(group_contracts),
         "refused": {c: refused[c] for c in group_contracts if c in refused},
@@ -251,9 +261,9 @@ def main() -> None:
 
         readable = [c for c in every if c in texts]
         model = Model()
-        corpus = Corpus(TEXT_DIR, readable, chosen.CUTTING, chosen.SIZE, "keyword")
+        corpus = Corpus(text_dir, readable, chosen.CUTTING, chosen.SIZE, "keyword")
         vectors = passage_vectors(
-            corpus.texts, model.passages, Path("cache") / f"pdf-{chosen.CUTTING}-{chosen.SIZE}.npz"
+            corpus.texts, model.passages, Path("cache") / f"pdf-{variant}-{chosen.CUTTING}-{chosen.SIZE}.npz"
         )
         searcher = Searcher(corpus, EmbeddingIndex(vectors, model.queries))
         reranker = Reranker(chosen.RERANKER)
@@ -290,7 +300,7 @@ def main() -> None:
             print(f"  Clean minus PDF: {100 * gap:+.1f} points [{100 * lo:+.1f}, {100 * hi:+.1f}]")
             result["clean_minus_pdf"] = [gap, lo, hi]
 
-    target = RESULT[args.split]
+    target = Path(str(RESULT[args.split]).format(variant=variant))
     target.parent.mkdir(parents=True, exist_ok=True)
     with open(target, "w", encoding="utf-8") as handle:
         json.dump(result, handle)

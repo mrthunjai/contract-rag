@@ -6,7 +6,7 @@ import unittest
 import zipfile
 from pathlib import Path
 
-from contract_search.readers import Read, Unreadable, read_contract
+from contract_search.readers import Read, Unreadable, read_contract, rebuild_paragraphs
 
 HAS_PYPDF = importlib.util.find_spec("pypdf") is not None
 
@@ -183,6 +183,52 @@ class Pdf(Base):
         path.write_text("hello")
         with self.assertRaises(Unreadable):
             read_contract(path)
+
+
+class Paragraphs(unittest.TestCase):
+    FULL = "x" * 90  # a full-width printed line
+
+    def test_lines_inside_a_paragraph_are_joined_and_a_short_last_line_ends_it(self):
+        page = (
+            "The Distributor shall purchase the Products at the prices set out in Exhibit\n"
+            "B and shall pay each invoice within thirty (30) days of the date of the invoice\n"
+            "received from the Supplier.\n"
+            "This Agreement is governed by the laws of the State of Washington, without regard\n"
+            "to its rules on conflicts of law.\n"
+        )
+        self.assertEqual(
+            rebuild_paragraphs(page).split("\n"),
+            [
+                "The Distributor shall purchase the Products at the prices set out in Exhibit B and shall "
+                "pay each invoice within thirty (30) days of the date of the invoice received from the Supplier.",
+                "This Agreement is governed by the laws of the State of Washington, without regard to its "
+                "rules on conflicts of law.",
+            ],
+        )
+
+    def test_numbered_and_lettered_items_and_headings_start_new_paragraphs(self):
+        # Each item's first line is full width, so only the item start breaks it.
+        items = ["1.1 Term begins ", "(a) first item ", "(iv) fourth item ", "ARTICLE 5 PAYMENT ", "• a bullet ", "2) second "]
+        lines = [self.FULL]
+        for item in items:
+            lines += [item + self.FULL[len(item):], self.FULL]
+        got = rebuild_paragraphs("\n".join(lines)).split("\n")
+        self.assertEqual(len(got), 1 + len(items))
+        self.assertEqual([p[:6] for p in got[1:]], [item[:6] for item in items])
+
+    def test_a_year_or_amount_at_the_start_of_a_line_does_not_break_the_sentence(self):
+        page = f"{self.FULL} dated April 18,\n2017 between the parties and {self.FULL}\n2,500 dollars {self.FULL}\n"
+        self.assertEqual(len(rebuild_paragraphs(page).split("\n")), 1)
+
+    def test_blank_lines_end_paragraphs_and_letters_are_kept(self):
+        page = f"{self.FULL} São Paulo\n{self.FULL}\n\n{self.FULL} Größe\n{self.FULL}"
+        got = rebuild_paragraphs(page).split("\n")
+        self.assertEqual(len(got), 2)
+        self.assertIn("São Paulo", got[0])
+        self.assertIn("Größe", got[1])
+
+    def test_an_empty_page_stays_empty(self):
+        self.assertEqual(rebuild_paragraphs("\n \n"), "")
 
 
 class PageOf(unittest.TestCase):
