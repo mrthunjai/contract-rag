@@ -312,6 +312,12 @@ The server itself is in "The full setup" above. `docs/mcp_tools.md` describes it
 - `docs/mcp_tasks.md`: the 30 tasks and the success rule, written before the server.
 - `docs/context_budget.md`: what is dropped when the text does not fit, and the trade of accuracy for cost, on one page.
 
+## Licence
+
+The code and the writing here are under the MIT licence (`LICENSE`). The
+contract passages and benchmark questions in `results/` are not: they keep the
+licences below.
+
 ## Data and attribution
 
 This repository holds no contract files and no benchmark files. It does hold

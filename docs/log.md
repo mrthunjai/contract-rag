@@ -1920,3 +1920,11 @@ they recorded when they ran; this is the old id for the new one:
 | `4443118` | `317f88a` | Log: old commits left (both `results/*_after_changes.json`) |
 | `0a97721` | `91f2af6` | Stage 5: the tasks once more, 28 and 29 of 30 |
 | `fbc2587` | `8ba8425` | Stage 6: query log, tables, setup guide |
+
+## 2026-12-17: MIT licence added
+
+The repository was public with no licence, so nobody had a stated right to reuse
+the code. `LICENSE` now puts the code and the writing under MIT. It says that
+the third-party material in `results/` (CUAD contract passages, CC BY 4.0, and
+LegalBench-RAG questions, MIT) keeps its own licence. The README has a short
+licence section, and `pyproject.toml` names the licence.
