@@ -162,6 +162,10 @@ data/cuad_labels/master_clauses.csv
 Only the `cuad` part of LegalBench-RAG is used. The contract text must be the
 copy that ships with it: the answer offsets point into those exact files.
 
+Each saved result records the commit it ran from. The history was recreated on
+17 December 2026 to remove local folder names; `docs/log.md` maps the ids recorded
+before then to the new ones.
+
 Each stage can be run again from this folder. With Python 3.11 or later and no packages installed:
 
 ```bash

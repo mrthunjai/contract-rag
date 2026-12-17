@@ -1887,3 +1887,36 @@ terms (credit, licence link, changes made) and LegalBench-RAG's MIT notice
 Still open for stage 6: one other person following the guide on a clean
 machine; and making the repository public, which first needs it recreated so
 the older commits holding a local folder name do not go with it.
+
+## 2026-12-17: the repository recreated with a clean history
+
+Before publishing, every commit was rewritten so that none holds this machine's
+folder names or initials: in the saved results of the first stage 5 runs the
+project folder became `<project>` and the home folder `~` (the same replacement
+`contract_search/local_paths.py` makes for new results), and the initials were dropped
+from four log entries. Nothing else changed: dates, authors, messages and order
+are as they were, and the latest commit's files are byte for byte the same (the
+same git tree id). A search of every rewritten commit found none of the names.
+The old repository is kept private as an archive and is not to be published.
+
+The first ten commits kept their ids, because nothing in them changed; that
+includes `ab72a42`, which `results/test_run.json` records as the commit the
+search test ran from, and the commit that fixed the test contracts before any
+search code existed. The later thirteen have new ids. Result files keep the id
+they recorded when they ran; this is the old id for the new one:
+
+| Recorded or named as | Now | Commit |
+|---|---|---|
+| `cd208cd` | `9faff7b` | Stage 4: prompt builder, model client, runner, and two pilots |
+| `3921e6c` | `c9b734a` | Stage 4: found is written last; first 208 tuning questions |
+| `e79d5af` | `9b19c9a` | Stage 4: 12,000 characters chosen; guarded one-time test run (`results/answers_test.json`) |
+| `451c5e5` | `add9613` | Stage 4: the test run |
+| `b81a0b6` | `b2c7d6d` | Stage 4: one page on what is dropped |
+| `170bca1` | `3b77c8b` | Stage 5: the MCP server, four tools, 30 tasks |
+| `676a905` | `c194bd9` | Stage 5: runner fixes (`results/mcp_own.json`) |
+| `6c8bda4` | `a5322f5` | Stage 5: own client, 28 of 30 (`results/mcp_claude_code.json`) |
+| `32b354d` | `5d8d4ec` | Stage 5: Claude Code, 28 of 30 |
+| `39cfb5d` | `6db9851` | Stage 5: next-best contracts, no bare tool names |
+| `4443118` | `317f88a` | Log: old commits left (both `results/*_after_changes.json`) |
+| `0a97721` | `91f2af6` | Stage 5: the tasks once more, 28 and 29 of 30 |
+| `fbc2587` | `8ba8425` | Stage 6: query log, tables, setup guide |
