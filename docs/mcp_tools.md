@@ -222,9 +222,9 @@ Claude Desktop, in its `claude_desktop_config.json` (use the full paths on your
 machine):
 
     {"mcpServers": {"contract-search": {
-      "command": "/path/to/contract-search/.venv/bin/python",
+      "command": "/path/to/contract-rag/.venv/bin/python",
       "args": ["-m", "contract_search.mcp_server"],
-      "env": {"PYTHONPATH": "/path/to/contract-search"}}}}
+      "env": {"PYTHONPATH": "/path/to/contract-rag"}}}}
 
 ## Limits
 

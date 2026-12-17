@@ -1,1 +1,1 @@
-"""Contract search: measured retrieval over public commercial contracts."""
+"""Contract RAG: measured retrieval and cited answers over public commercial contracts."""

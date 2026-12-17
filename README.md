@@ -1,7 +1,8 @@
-# Contract search
+# Contract RAG
 
-Search over public commercial contracts, with an MCP server on top so an AI
-assistant can use it, and every design choice backed by a measurement on
+Retrieval-augmented generation over public commercial contracts. Search finds
+the passages, a model answers by quoting them, and an MCP server lets an AI
+assistant use the same tools. Every design choice is backed by a measurement on
 contracts that were never used for tuning. It runs on your own machine; nothing
 is hosted.
 
@@ -75,11 +76,11 @@ Needs Python 3.11 or later and git; no packages.
 1. Get the code:
 
    ```bash
-   git clone https://github.com/mrthunjai/contract-search.git
+   git clone https://github.com/mrthunjai/contract-rag.git
    ```
 
    ```bash
-   cd contract-search
+   cd contract-rag
    ```
 
 2. Get the data. Open the **Data** link at the top of the

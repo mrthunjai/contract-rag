@@ -2025,3 +2025,15 @@ Where it goes:
 **Next.** Try rebuilding paragraphs in PDF text before cutting (join lines
 inside a paragraph, keep breaks before headings and numbered items), measured
 on these tuning contracts only. Then run once on the test contracts.
+
+## 2026-12-17: renamed Contract RAG
+
+"Contract search" named only the most ordinary part. The project is
+retrieval-augmented generation over contracts: search finds the passages, a
+model answers by quoting them, every step is measured, and an MCP server lets
+an assistant use the tools. The repository is now `mrthunjai/contract-rag`
+(GitHub redirects the old address), with the README title, the setup steps and
+the package name in `pyproject.toml` changed to match. Three internal names stay:
+the Python package `contract_search`, the MCP server's id `contract-search`
+(the recorded task runs and their scoring use the tool names it gives) and the
+author name on tracked changes. Entries above keep the old name as written.
