@@ -1769,3 +1769,9 @@ commits made before this one still hold the old text.
 
 360 unit tests pass (343 before).
 
+## 2026-12-17: decision, the old commits are left as they are for now
+
+Nine of the twenty commits still hold the home folder's name in their files. The
+repository is private, and it is to be recreated before it is published, which
+clears the history in one step. Until then the history is not rewritten.
+
