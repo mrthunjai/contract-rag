@@ -180,6 +180,8 @@ That starts the server, which then waits for an MCP client on its standard input
 - `contract_search/mcp_score.py`: the success rule, applied to recorded runs.
 - `contract_search/mcp_ask.py`: this project's own MCP client, a loop on the Messages API.
 - `contract_search/mcp_claude_code.py`: runs the tasks from Claude Code and reads its output.
+- `contract_search/runner_up.py`: measures where the right contract stands when the search's first pick is wrong.
+- `contract_search/local_paths.py`: keeps this machine's folder names out of saved results.
 - `results/mcp_own.json` and `results/mcp_claude_code.json`: each client's one run of the 30 tasks, with every tool call and reply.
 - `tests/`: checks that run on a tiny made-up data folder.
 - `contract_search/misses.py`: shows ten randomly drawn tuning misses and where each went wrong.

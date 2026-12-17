@@ -138,6 +138,7 @@
    }
   }
  ],
+ "paths": "This machine's project folder is written as <project> and its home folder as ~.",
  "runs": [
   {
    "task": 1,

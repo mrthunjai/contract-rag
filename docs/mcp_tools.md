@@ -44,7 +44,9 @@ Finds the parts of one contract most likely to answer a question.
 Returns: `contract` (the id used), `contract_opening` (its first 200 characters
 with runs of white space as one space, so the assistant can see it is the
 contract meant), `contract_characters` (its
-length), and `excerpts`, a list of `{start, end, text}` in contract order.
+length), `other_contracts` (the next two contracts for the description, each with
+its id and opening words; empty when the contract was given by id), and
+`excerpts`, a list of `{start, end, text}` in contract order.
 
 How it works: the chosen setup of stage 3, unchanged. Keyword search picks the
 contract, embedding search ranks its passages, a reranker re-orders the first 25,
@@ -117,7 +119,7 @@ employer code.
 ## Errors
 
 - An unknown contract id, or a range outside the contract, comes back as a tool
-  error with a message saying what to do ("use search_contracts to get the id").
+  error with a message saying what to do ("use this server's search tool ...").
   The assistant can read it and try again.
 - A quote that is not found, and a search with nothing good to return, are normal
   results.
@@ -182,6 +184,27 @@ the Word schema (ISO/IEC 29500). Word for Mac opened a three-paragraph file with
 no repair prompt and showed the clause as a tracked insertion. Accepting and
 rejecting was **not** exercised: the copy of Word on this machine is not
 activated and opens files as view only.
+
+## Changed after the task runs (17 December 2026)
+
+Both clients had run the 30 tasks by then (`docs/log.md`, 16 December). The
+results are kept as they are, and the tasks have not been run again, so what
+these two changes do to the success count is not measured.
+
+- **A search names the next-best contracts.** Both clients failed the same two
+  tasks because the collection holds one agreement twice and nothing in the
+  result said so. `other_contracts` now lists the next two contracts for the
+  description. Why two: on the 2,818 tuning questions the first pick was wrong
+  25 times, and all 25 times the right contract was the second
+  (`python3 -m contract_search.runner_up`); two leaves room for an agreement
+  held three times. The contract that is searched is still the first pick, the
+  step stage 3 measured.
+- **No tool is named by its bare name in anything the assistant reads.** Claude
+  Code shows the tools as `mcp__contract-search__read_section` and so on. Three
+  times in its run the model called `read_section` or `get_citation` by the
+  short name and was told there was no such tool. The descriptions and error
+  messages used the short names; they now say what the tool does ("this
+  server's search tool"). That this was the cause is likely, not shown.
 
 ## Connecting a client
 

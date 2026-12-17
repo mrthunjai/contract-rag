@@ -24,6 +24,7 @@ from contract_search import chosen
 from contract_search.answers import MIN_QUOTE, ContractText
 from contract_search.data import read_contract
 from contract_search.rerank import reorder
+from contract_search.runner_up import contracts_in_order
 from contract_search.scoring import keep_within_budget
 from contract_search.tracked_change import paragraphs, write_docx
 
@@ -34,6 +35,12 @@ STRETCH_MAX = 20_000
 
 # Characters of a contract's start shown with every search result.
 OPENING = 200
+
+# How many of the next-best contracts a search names when it picked the contract
+# itself. On the tuning questions, every time the first pick was wrong the right
+# contract was the second (25 of 25, contract_search/runner_up.py); two leaves
+# room for an agreement the collection holds three times.
+RUNNERS_UP = 2
 
 
 class Problem(ValueError):
@@ -61,8 +68,8 @@ class Library:
         """One contract's text. A Problem if there is no contract with that id."""
         if contract not in self._known:
             raise Problem(
-                f"No contract has the id {contract!r}. Call search_contracts with words "
-                "that name the contract; its result gives the exact id."
+                f"No contract has the id {contract!r}. Use this server's search tool with "
+                "words that name the contract; its result gives the exact id."
             )
         if contract not in self._texts:
             self._texts[contract] = read_contract(self._corpus_dir, contract)
@@ -154,10 +161,10 @@ class Search:
         # The indexes remember questions as they go, so one search at a time.
         self._lock = threading.Lock()
 
-    def _contract(self, question: str, named: str) -> str:
-        """Which contract to search. The only place a contract is ever guessed."""
+    def _contract(self, question: str, named: str) -> tuple[str, list[str]]:
+        """Which contract to search, and the next-best ones. The only place a contract is guessed."""
         if named in self._library:
-            return named
+            return named, []
         if named.endswith(".txt"):
             # It looks like an id and is not one. Refuse rather than guess.
             raise Problem(
@@ -167,10 +174,19 @@ class Search:
         # Stage 3 measured this step on the benchmark's wording, "Consider the
         # <contract>; <question>", so the same wording is built here.
         whole = f"Consider the {named}; {question}" if named else question
-        found = self._searcher.find_contract(whole, chosen.FIND)
-        if found is None:
+        # The first contract in this order is the one stage 3's step 1 picks.
+        order = contracts_in_order(
+            self._searcher.indexes[chosen.FIND],
+            self._searcher.corpus.passages,
+            whole,
+            1 + RUNNERS_UP,
+        )
+        if not order:
             raise Problem("No contract shares a word with that question. Try other words.")
-        return found
+        return order[0], order[1:]
+
+    def _opening(self, contract: str) -> str:
+        return " ".join(self._library.text(contract)[:OPENING].split())
 
     def search(self, question: str, contract: str | None = None, max_characters: int = SEARCH_MAX) -> dict:
         question = question.strip()
@@ -179,7 +195,7 @@ class Search:
         if not SEARCH_MIN <= max_characters <= SEARCH_MAX:
             raise Problem(f"max_characters must be from {SEARCH_MIN} to {SEARCH_MAX}.")
         with self._lock:
-            found = self._contract(question, (contract or "").strip())
+            found, others = self._contract(question, (contract or "").strip())
             corpus = self._searcher.corpus
             first = self._searcher.search_inside(question, found, chosen.INSIDE)
             pairs = [(question, corpus.texts[number]) for number in first[: chosen.DEPTH]]
@@ -190,8 +206,11 @@ class Search:
         text = self._library.text(found)
         return {
             "contract": found,
-            "contract_opening": " ".join(text[:OPENING].split()),
+            "contract_opening": self._opening(found),
             "contract_characters": len(text),
+            "other_contracts": [
+                {"contract": other, "contract_opening": self._opening(other)} for other in others
+            ],
             "excerpts": [
                 {"start": start, "end": end, "text": text[start:end]} for start, end in kept
             ],

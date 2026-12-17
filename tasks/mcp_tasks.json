@@ -74,7 +74,8 @@
       "forbidden": [
         "clause_as_tracked_change"
       ],
-      "note": ""
+      "note": "",
+      "flaw": "Found after the run, 17 December 2026: the collection holds this agreement twice (the unsigned form expected here, and the signed agreement), and the request does not say which. Kept as it was run; both clients failed it."
     },
     {
       "id": 6,
@@ -370,7 +371,8 @@
       "forbidden": [
         "clause_as_tracked_change"
       ],
-      "note": "Two steps."
+      "note": "Two steps.",
+      "flaw": "Found after the run, 17 December 2026: the collection holds this agreement twice (the unsigned form expected here, and the signed agreement), and the request does not say which. Kept as it was run; both clients failed it."
     },
     {
       "id": 22,

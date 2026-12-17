@@ -6,6 +6,7 @@ installed.
 """
 
 import asyncio
+import json
 import tempfile
 import unittest
 from pathlib import Path
@@ -38,6 +39,7 @@ class FakeSearch:
             "contract": A,
             "contract_opening": "Supply Agreement",
             "contract_characters": len(TEXT),
+            "other_contracts": [{"contract": "cuad/beta.txt", "contract_opening": "Lease"}],
             "excerpts": [{"start": 0, "end": 16, "text": "Supply Agreement"}],
         }
 
@@ -83,6 +85,29 @@ class Server(unittest.TestCase):
                 self.assertTrue(field.get("description"), f"{tool.name} has an input with no description")
         self.assertIn("462", instructions)
 
+    def test_the_wording_never_names_a_tool_by_its_bare_name(self):
+        # Claude Code shows the tools as mcp__contract-search__read_section and so on.
+        # In the stage 5 run a model copied a bare name and called a tool that was not there.
+        tools, instructions = self.tools()
+        names = [tool.name for tool in tools]
+        for name in names:
+            self.assertNotIn(name, instructions)
+        for tool in tools:
+            self.assertNotIn(tool.name, tool.description)
+            # The SDK titles a tool's own schemas with the tool's name; that is
+            # not a pointer to another tool, so only the other three are looked for.
+            schemas = json.dumps(tool.input_schema) + json.dumps(tool.output_schema)
+            for name in names:
+                if name != tool.name:
+                    self.assertNotIn(name, tool.description + schemas)
+
+    def test_a_search_result_carries_the_next_best_contracts(self):
+        result = self.call("search_contracts", {"question": "Which law governs?", "contract": "supply agreement"})
+        self.assertEqual(
+            result.structured_content["other_contracts"],
+            [{"contract": "cuad/beta.txt", "contract_opening": "Lease"}],
+        )
+
     def test_only_the_tool_that_writes_a_file_is_marked_as_changing_something(self):
         tools, _ = self.tools()
         marks = {tool.name: tool.annotations.read_only_hint for tool in tools}
@@ -125,7 +150,9 @@ class Server(unittest.TestCase):
     def test_a_problem_is_an_error_the_assistant_can_read(self):
         result = self.call("read_section", {"contract": "cuad/none.txt", "start": 0, "end": 5})
         self.assertTrue(result.is_error)
-        self.assertIn("search_contracts", result.content[0].text)
+        # The message once named the tool as "search_contracts"; it now says what
+        # the tool does, because a client may show the tools under longer names.
+        self.assertIn("search tool", result.content[0].text)
         result = self.call("search_contracts", {"question": "law", "contract": "nothing.txt"})
         self.assertTrue(result.is_error)
         self.assertIn("No contract has the id", result.content[0].text)

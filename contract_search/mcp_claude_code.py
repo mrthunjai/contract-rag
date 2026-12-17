@@ -31,6 +31,7 @@ from datetime import date
 from pathlib import Path
 
 from contract_search.ask import SONNET
+from contract_search.local_paths import NOTE, without_local_folders
 from contract_search.mcp_score import MAX_TURNS
 from contract_search.mcp_server import NAME
 from contract_search.mcp_tasks import TASKS
@@ -262,7 +263,7 @@ def main() -> None:
 
     if args.prompt is not None:
         record = run_task(args.claude, args.prompt, args.keep / "prompt.jsonl")
-        print(json.dumps(record, indent=2, ensure_ascii=False))
+        print(without_local_folders(json.dumps(record, indent=2, ensure_ascii=False)))
         return
 
     with open(TASKS, encoding="utf-8") as handle:
@@ -287,6 +288,7 @@ def main() -> None:
             "uncommitted_changes": bool(_git("status", "--porcelain")),
             "command": command(args.claude, "<the task>", Path("<server.json>")),
             "environment": ENVIRONMENT,
+            "paths": NOTE,
             "runs": [],
         }
     done = {run["task"] for run in saved["runs"]}
@@ -305,7 +307,7 @@ def main() -> None:
         # Saved after every task, so a run that stops half way keeps what it has.
         args.out.parent.mkdir(parents=True, exist_ok=True)
         with open(args.out, "w", encoding="utf-8") as handle:
-            json.dump(saved, handle, indent=1, ensure_ascii=False)
+            handle.write(without_local_folders(json.dumps(saved, indent=1, ensure_ascii=False)))
     print(f"{len(saved['runs'])} tasks. Saved to {args.out}.")
 
 

@@ -43,21 +43,30 @@ NAME = "contract-search"
 DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
 
 # The wording the assistant reads. docs/mcp_tasks.md: fixed before the first
-# run of the tasks; a later change is logged and both results are kept.
+# run of the tasks; a later change is logged and both results are kept. Changed
+# once since, on 17 December 2026 (docs/log.md).
+#
+# No tool is named here by its bare name. A client may show the tools under
+# longer names (Claude Code shows mcp__contract-search__read_section), and a
+# model that copies a bare name from this wording calls a tool that is not there.
 INSTRUCTIONS = (
     "Search and quote 462 public commercial contracts (the CUAD collection of filings "
     "with the US Securities and Exchange Commission). A contract is named by its id, "
-    "which search_contracts returns. Places in a contract are character positions "
-    "counted from 0."
+    "which a search returns. Places in a contract are character positions counted "
+    "from 0."
 )
 
 SEARCH = (
     "Find the parts of one contract most likely to answer a question. Use this first "
     "for any question about what a contract says, and to get a contract's id. Returns "
     "the id of the contract searched, its opening words (check they are the contract "
-    "you meant), and excerpts with their character positions. The excerpts are the "
-    "best-matching passages, not the whole contract: if they do not hold the answer, "
-    "the contract may still have it, and read_section can read further."
+    "you meant), and excerpts with their character positions. When the contract was "
+    "picked from a description, the next-best contracts are listed too: the collection "
+    "holds some agreements more than once, for example an unsigned form and the signed "
+    "agreement, so if the request could mean one of those, say so or search it by its "
+    "id. The excerpts are the best-matching passages, not the whole contract: if they "
+    "do not hold the answer, the contract may still have it, and this server's tool "
+    "for reading part of a contract can read further."
 )
 READ = (
     "Return a stretch of one contract in full, by character positions. Use it to read "
@@ -79,7 +88,7 @@ TRACK = (
 ContractId = Annotated[
     str,
     Field(
-        description="The contract's id exactly as search_contracts returned it, for "
+        description="The contract's id exactly as a search returned it, for "
         'example "cuad/GOCALLINC_03_30_2000-EX-10.7-Promotion Agreement.txt".'
     ),
 ]
@@ -100,10 +109,23 @@ class Excerpt(TypedDict):
     text: str
 
 
+class OtherContract(TypedDict):
+    contract: str
+    contract_opening: str
+
+
 class SearchResult(TypedDict):
     contract: Annotated[str, Field(description="The id of the contract that was searched.")]
     contract_opening: Annotated[str, Field(description="The contract's first words.")]
     contract_characters: Annotated[int, Field(description="The contract's length.")]
+    other_contracts: Annotated[
+        list[OtherContract],
+        Field(
+            description="The next-best contracts for the description, best first, with "
+            "their first words. They were not searched. Empty when the contract was "
+            "given by id."
+        ),
+    ]
     excerpts: Annotated[
         list[Excerpt], Field(description="Passages in contract order, with their positions.")
     ]

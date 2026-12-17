@@ -62,6 +62,18 @@ from the tuning group, so the test contracts are not touched.
 Positions are characters counted from 0. "found" and "not found" are what
 `get_citation` must report for that quote.
 
+**Known flaw in tasks 5 and 21, found after the runs.** Both ask about "the
+content license agreement between Beijing Sun Seven Stars and You On Demand".
+The collection holds that agreement twice, as an unsigned form (expected here)
+and as the signed agreement, and the request does not say which. Both clients
+failed both tasks. The tasks are kept as they were run, with the flaw written on
+them in `tasks/mcp_tasks.json`. Since 17 December 2026 the check of this list
+(`python3 -m contract_search.mcp_tasks`) reports any request that names, in
+words, an agreement the collection holds more than once: two contracts count as
+one agreement when more than three quarters of one's runs of eight words are
+also in the other. It catches copies and versions of one agreement. It does not
+catch two different agreements between the same parties.
+
 ## The success rule
 
 Each task lists the calls it **requires**, in order, and the tools it **forbids**.

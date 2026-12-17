@@ -78,7 +78,9 @@ class ReadSection(Base):
         self.assertEqual(self.library.read_section(G, start, start + 9)["text"], "São Paulo")
 
     def test_an_unknown_id_is_refused_and_says_what_to_do(self):
-        with self.assertRaisesRegex(Problem, "search_contracts"):
+        # The message once named the tool as "search_contracts". A client may show
+        # the tools under longer names, so the wording now says what the tool does.
+        with self.assertRaisesRegex(Problem, "search tool"):
             self.library.read_section("cuad/nothing.txt", 0, 10)
 
     def test_a_path_outside_the_corpus_is_refused(self):
@@ -188,6 +190,34 @@ class SearchContracts(Base):
         self.assertEqual(got["contract"], G)
         self.assertEqual(got["contract_opening"], GAMMA[:200].replace("\n", " ").strip())
         self.assertEqual(got["contract_characters"], len(GAMMA))
+
+    def test_a_contract_picked_from_words_comes_with_the_next_best_one(self):
+        got = self.search().search("Which law governs?", contract="agreement between Gamma Software and Delta Bank")
+        self.assertEqual(got["contract"], G)
+        self.assertEqual(
+            got["other_contracts"],
+            [{"contract": A, "contract_opening": ALPHA[:200].replace("\n", " ").replace("   ", " ").strip()}],
+        )
+
+    def test_an_agreement_held_twice_shows_its_other_copy_first_among_the_rest(self):
+        # The case the stage 5 tasks hit: an unsigned form and the signed agreement.
+        form = "cuad/gamma_form.txt"
+        (self.corpus_dir / form).write_text("FORM OF " + GAMMA, encoding="utf-8")
+        self.library = Library(self.corpus_dir, [A, G, form], self.out)
+        corpus = Corpus(self.corpus_dir, [A, G, form], "sentences", 60)
+        search = Search(self.library, Searcher(corpus, corpus.index), NoOpinion())
+        got = search.search("How long is the licence?", contract="licence agreement between Gamma Software and Delta Bank")
+        self.assertEqual({got["contract"], got["other_contracts"][0]["contract"]}, {G, form})
+
+    def test_a_contract_given_by_id_comes_with_no_others(self):
+        self.assertEqual(self.search().search("Gamma Software licence", contract=A)["other_contracts"], [])
+
+    def test_the_contract_picked_is_the_one_the_measured_step_picks(self):
+        corpus = Corpus(self.corpus_dir, [A, G], "sentences", 60)
+        searcher = Searcher(corpus, corpus.index)
+        search = Search(self.library, searcher, NoOpinion())
+        for question in ("What must Alpha Widgets pay Beta Metals monthly?", "licence for São Paulo", "agreement"):
+            self.assertEqual(search.search(question)["contract"], searcher.find_contract(question, "keyword"))
 
     def test_with_no_contract_given_the_question_alone_picks_it(self):
         got = self.search().search("What must Alpha Widgets pay Beta Metals monthly?")

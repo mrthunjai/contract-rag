@@ -30,6 +30,7 @@ from pathlib import Path
 from typing import Any
 
 from contract_search.ask import SONNET, Usage, cost, read_reply
+from contract_search.local_paths import NOTE, without_local_folders
 from contract_search.mcp_score import MAX_TURNS
 from contract_search.mcp_tasks import TASKS
 
@@ -176,7 +177,7 @@ async def main_async(args: argparse.Namespace) -> None:
 
         if args.prompt is not None:
             record = await run_task(model_client, server, tools, system, args.prompt)
-            print(json.dumps(record, indent=2, ensure_ascii=False))
+            print(without_local_folders(json.dumps(record, indent=2, ensure_ascii=False)))
             return
 
         saved = None
@@ -195,6 +196,7 @@ async def main_async(args: argparse.Namespace) -> None:
                 "commit": commit,
                 "uncommitted_changes": uncommitted,
                 "server_instructions": system,
+                "paths": NOTE,
                 "tools": tools,
                 "runs": [],
             }
@@ -214,7 +216,7 @@ async def main_async(args: argparse.Namespace) -> None:
             saved["cost"] = sum(run["cost"] for run in saved["runs"])
             args.out.parent.mkdir(parents=True, exist_ok=True)
             with open(args.out, "w", encoding="utf-8") as handle:
-                json.dump(saved, handle, indent=1, ensure_ascii=False)
+                handle.write(without_local_folders(json.dumps(saved, indent=1, ensure_ascii=False)))
         print(f"{len(saved['runs'])} tasks, ${saved['cost']:.2f}. Saved to {args.out}.")
 
 

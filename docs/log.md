@@ -1704,3 +1704,68 @@ contracts from `search_contracts`; name sibling tools in a way that survives a
 client's prefix; make the task-list check refuse a request that two contracts
 fit.
 
+## 2026-12-17: three changes after the task runs, and folder names out of the results
+
+Nothing was run with a model. The two results of 16 December stand as they are
+and the tasks were not run again, so the effect of the first two changes on the
+success count is not measured.
+
+**1. A search names the next-best contracts.** Measured first, on the tuning
+contracts, keyword search only (`python3 -m contract_search.runner_up`):
+
+| | Questions |
+|---|---|
+| Tuning questions | 2,818 |
+| Step 1 picks the right contract | 2,793 |
+| Step 1 picks a wrong one | 25 |
+| ... and the right contract is the second | 25 of 25 |
+
+So `search_contracts` now returns `other_contracts`: the next two contracts for
+the description, with their opening words. The contract searched is still the
+first pick, which is the step stage 3 measured; a test holds the two to the same
+answer. Checked through a real MCP client: for "content license agreement
+between Beijing Sun Seven Stars and You On Demand" the result names one of the
+two copies as the contract and the other first among `other_contracts`. A
+contract given by id comes back with none.
+
+**2. No bare tool names in what the assistant reads.** The server's instructions,
+the four descriptions, the input descriptions and the error messages no longer
+name a tool as `search_contracts` or `read_section`; they say "a search" or
+"this server's search tool". A test fails if a tool's wording names another
+tool. Two existing test assertions looked for the word `search_contracts` in an
+error message; they now look for "search tool", because the old wording is what
+was changed. Not covered: the SDK itself starts an error with "Error executing
+tool read_section", which names the tool that was just called.
+
+**3. The task check reports a request two contracts fit.** Two contracts count as
+copies of one agreement when more than three quarters of one's runs of eight
+words in a row are also in the other. Measured on the 462 contracts before
+choosing three quarters:
+
+| Share of runs shared with the nearest other contract | Contracts |
+|---|---|
+| over 90% | 6 |
+| over 70% | 12 |
+| over 50% | 24 |
+| over 10% | 71 |
+
+Read by hand: every pair above three quarters is one agreement between the same
+parties (a form and the signed version, or the same agreement filed twice); the
+pairs between a half and three quarters are mostly different parties on a shared
+template. On the task list the check reports tasks 5 and 21 and no others. Both
+now carry a `flaw` note in `tasks/mcp_tasks.json` and are otherwise as they were
+run; the check prints "30 tasks, 6 contracts, 0 problems" and lists the two as
+known flaws. Limit: it finds copies of one agreement, not two different
+agreements between the same parties.
+
+**Folder names.** The two result files held the full path of each Word file,
+which includes the name of the home folder of the machine they were made on.
+`contract_search/local_paths.py` now writes the project folder as `<project>` and
+the home folder as `~` whenever a result is saved, and the same replacement was
+applied to the two existing files (26 places; each file says so in a `paths`
+line). `mcp_score` prints the same output before and after. Four earlier log
+entries carried initials after "Decided" and "Asked"; those are removed. The
+commits made before this one still hold the old text.
+
+360 unit tests pass (343 before).
+

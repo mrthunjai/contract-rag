@@ -2,7 +2,7 @@
 
 import unittest
 
-from contract_search.mcp_tasks import expected, problems
+from contract_search.mcp_tasks import copies, expected, named_twice, problems
 
 TEXT = "Opening words.   This Agreement is governed by the laws of Ohio. Closing words."
 TEXTS = {"cuad/a.txt": TEXT}
@@ -70,6 +70,45 @@ class Expected(unittest.TestCase):
             {"tool": "get_citation", "contract": "cuad/a.txt", "found": False},
         ]
         self.assertEqual(expected(task(calls)), "search_contracts, then get_citation (not found)")
+
+
+def sentences(count, word):
+    return " ".join(f"Clause {n}: the {word} shall deliver goods number {n} on the agreed day." for n in range(count))
+
+
+SIGNED = "Licence Agreement dated 21 December 2015 between Açaí Foods and Beta Bank. " + sentences(40, "supplier")
+FORM = "FORM OF Licence Agreement dated ____ between Açaí Foods and Beta Bank. " + sentences(40, "supplier")
+OTHER = "Lease between Gamma Stores and Delta Land. " + sentences(40, "landlord")
+SAME_TEMPLATE = sentences(20, "supplier") + " " + " ".join(f"Schedule {n}: Omega Mills alone decides item {n} of the plan." for n in range(60))
+ALL = {"cuad/signed.txt": SIGNED, "cuad/form.txt": FORM, "cuad/other.txt": OTHER, "cuad/template.txt": SAME_TEMPLATE}
+
+
+class Copies(unittest.TestCase):
+    def test_an_unsigned_form_and_the_signed_agreement_are_copies(self):
+        self.assertEqual(copies("cuad/signed.txt", ALL), ["cuad/form.txt"])
+        self.assertEqual(copies("cuad/form.txt", ALL), ["cuad/signed.txt"])
+
+    def test_a_different_agreement_is_not_a_copy(self):
+        self.assertEqual(copies("cuad/other.txt", ALL), [])
+
+    def test_sharing_part_of_a_template_is_not_being_a_copy(self):
+        self.assertEqual(copies("cuad/template.txt", ALL), [])
+
+    def test_a_request_in_words_for_an_agreement_held_twice_is_reported(self):
+        call = {"tool": "search_contracts", "contract": "cuad/form.txt"}
+        asked = {**task([call], number=5), "prompt": "How long does the Açaí Foods licence run?"}
+        found = named_twice([asked], ALL)
+        self.assertEqual(list(found), [5])
+        self.assertIn("cuad/signed.txt", found[5])
+
+    def test_a_request_that_gives_the_id_says_which_copy_it_means(self):
+        call = {"tool": "read_section", "contract": "cuad/form.txt", "range": [0, 10]}
+        asked = {**task([call]), "prompt": "Show characters 0 to 10 of cuad/form.txt."}
+        self.assertEqual(named_twice([asked], ALL), {})
+
+    def test_a_request_in_words_for_an_agreement_held_once_is_fine(self):
+        call = {"tool": "search_contracts", "contract": "cuad/other.txt"}
+        self.assertEqual(named_twice([task([call])], ALL), {})
 
 
 if __name__ == "__main__":
