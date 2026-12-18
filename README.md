@@ -8,8 +8,8 @@ is hosted.
 
 ## Results
 
-Both tables are from one run each on 139 test contracts held back from every
-choice. `python3 -m contract_search.tables` prints them again from the saved
+The searching and answering tables are from one run each on 139 test contracts
+held back from every choice. `python3 -m contract_search.tables` prints them again from the saved
 per-question results, in under a second, with nothing installed.
 
 **Searching.** A question names a contract in words and asks about it ("Consider
@@ -33,10 +33,39 @@ question scores 80%. 1,224 questions, searching all 462 contracts.
 *Keyword* counts shared words; *Embedding* compares meaning with a small open
 model; *Combined* uses keywords to find the contract and meaning inside it;
 *Reranked* adds a second model that rereads the best 25 passages, and is the
-setup chosen. Two changes came after these figures were measured (18 December,
-`docs/log.md`): the contract is found by its name alone, and in contracts of
-100,000 characters or more the reranker reads 100 passages. Numbers in brackets are 95% intervals: the range the figure would
+setup chosen. Numbers in brackets are 95% intervals: the range the figure would
 likely fall in on other contracts like these.
+
+**Other kinds of contract.** The chosen setup was then scored, once, on the two
+other contract sets in LegalBench-RAG, which nothing had been tuned on: 95
+non-disclosure agreements (ContractNLI, 977 questions) and 150 merger agreements
+(MAUD, 1,676 questions). It found less than half as much as on CUAD, for two
+different reasons, both traced after the runs:
+
+- **NDAs: the wrong contract.** The first step picked the right NDA for only 36%
+  of questions. The questions are long and use wording every NDA shares, which
+  outweighed the party name.
+- **Mergers: the right contract, the wrong passages.** The first step was right
+  99.5% of the time; the loss is inside the contract. These agreements average
+  about 350,000 characters, six times a CUAD contract, and the questions are
+  short labels such as "What is the Type of Consideration".
+
+Two fixes were chosen on the CUAD tuning contracts: find the contract by its name
+alone, and let the reranker read 100 passages instead of 25 in contracts of
+100,000 characters or more. All three sets were then scored again (Reranked, 2,000
+characters):
+
+| Contracts | First run (blind) | With the fixes | Gain on the same questions |
+|---|---|---|---|
+| CUAD test, 1,224 questions | 63.9% [60.4, 67.4] | 64.8% [61.3, 68.1] | +0.9 points [-0.1, +2.0], no difference shown |
+| NDAs (ContractNLI), 977 | 26.7% [20.5, 33.1] | 54.6% [47.5, 61.7] | +28.0 points [+21.6, +34.6] |
+| Mergers (MAUD), 1,676 | 28.0% [26.8, 29.1] | 29.2% [28.0, 30.4] | +1.2 points [+0.6, +2.0] |
+
+The fixes cost nothing measurable on CUAD and doubled the NDA score. The second
+runs are not blind: the fixes were thought of after reading the first results,
+though both were chosen on CUAD's tuning contracts. In long contracts the deeper
+reranking takes about 2.3 seconds a question instead of 0.6. The merger
+agreements' short questions remain the open problem.
 
 **Answering.** A model is shown either the 12,000 characters the search picks or
 the whole contract, and must quote the answer or say the contract has none.
@@ -60,12 +89,21 @@ in this run.
 
 **Using the tools.** An assistant given the four MCP tools finished 28 of 30
 written tasks from each of two clients (this project's own and Claude Code).
-`docs/mcp_tasks.md` has the tasks and the rule that decides success.
+`docs/mcp_tasks.md` has the tasks and the rule that decides success. In one
+later run, Claude Code was asked in plain words to add a contract PDF and say
+which law governs it and how much notice ends it. It added the file with the
+fifth tool, searched it twice and answered both with exact quotes and page
+numbers, for $0.035.
+
+**Reading PDFs.** On the test contracts, the chosen search finds 61.1% [57.8,
+64.5] of the marked text when it reads the original PDFs, against 63.9% from
+clean text; "Your own contracts" below has the details.
 
 **Read these numbers with two limits in mind.** The contracts are public SEC
 filings and both datasets are public, so the models may have seen these
-contracts, and perhaps these questions, in training. And the test contracts have
-now been used once; any later change measured on them is no longer a clean test.
+contracts, and perhaps these questions, in training. And each test set has now
+been scored twice, the second time with the fixes; only the first run of each is
+a clean test.
 
 `docs/decision_record.md` has the choices and what was rejected on one page,
 `docs/misses.md` ten failures and why each happened, and `docs/log.md` every
@@ -169,7 +207,8 @@ tracked change like the 462. Everything stays on your machine.
   file (`.txt`). A scanned PDF (pictures of the pages) is refused with the reason;
   there is no OCR. In Word files, tracked changes are read as if accepted.
 - **From an assistant.** The MCP server's fifth tool adds a file when you ask,
-  for example "add /path/to/lease.pdf and tell me the notice period".
+  for example "add /path/to/lease.pdf and tell me the notice period". Tested once
+  with Claude Code on a PDF: it added the file and answered from it with quotes.
 - **Which contracts are searched.** Once you have added any, searches look only
   in yours; `--collection benchmark` (or the tool's `collection` input) searches
   the 462. Every result says which collection it came from. The two steps stay
@@ -202,8 +241,10 @@ used revision `a3c393f5d103fd0c516374e4fdff676c8176dcb1`) and put it at:
 data/cuad_labels/master_clauses.csv
 ```
 
-Only the `cuad` part of LegalBench-RAG is used. The contract text must be the
-copy that ships with it: the answer offsets point into those exact files.
+The `cuad` part of LegalBench-RAG is used throughout. Its `contractnli` and
+`maud` parts (the corpus folders and benchmark files, from the same download)
+are used only for the runs on other kinds of contract. The contract text must be
+the copy that ships with it: the answer offsets point into those exact files.
 
 Each saved result records the commit it ran from. The history was recreated on
 17 December 2026 to remove local folder names; `docs/log.md` maps the ids recorded
@@ -258,6 +299,32 @@ first run downloads cross-encoder/ms-marco-MiniLM-L6-v2, 91 MB, Apache 2.0):
 ```bash
 .venv/bin/python -m contract_search.rerank_compare
 ```
+
+The two fixes were chosen with these, on the tuning contracts (the second takes
+about 35 minutes):
+
+```bash
+.venv/bin/python -m contract_search.find_by_title
+```
+
+```bash
+.venv/bin/python -m contract_search.long_depth
+```
+
+The scores on other kinds of contract come from `final_run` (about 10 and 30
+minutes). Each result is written once: the command refuses to start while its
+result file in `results/` exists, so delete that file first to run it again.
+
+```bash
+.venv/bin/python -m contract_search.final_run --subset contractnli --split all
+```
+
+```bash
+.venv/bin/python -m contract_search.final_run --subset maud --split all
+```
+
+`--remeasured` scores a set again with the fixes into a separate file
+(`--split test --remeasured` for the CUAD test contracts).
 
 ### Answers from a model
 
@@ -325,6 +392,10 @@ The server itself is in "The full setup" above. `docs/mcp_tools.md` describes it
 - `contract_search/chosen.py`: the one setup chosen on the tuning contracts.
 - `contract_search/final_run.py`: scores the four methods on the tuning contracts (a rehearsal) or, once, on the test contracts.
 - `results/test_run.json`: the one test-contract result, with the commit it ran from.
+- `results/test_run_contractnli.json` and `results/test_run_maud.json`: the one run on each of the two other contract sets.
+- `results/test_run_remeasured.json`, `results/test_run_contractnli_remeasured.json` and `results/test_run_maud_remeasured.json`: each set scored again with the two fixes (not blind).
+- `contract_search/find_by_title.py`: measures finding the contract by its name against the whole question, on the tuning contracts.
+- `contract_search/long_depth.py`: measures reranking depths in long tuning contracts.
 - `contract_search/answers.py`: grades a model's reply by looking its quotes up in the contract.
 - `contract_search/no_answer.py`: draws the questions whose contract has no such clause, from the CUAD labels.
 - `contract_search/prompt.py`: the instructions, the reply's shape, and the excerpts the model is shown.
@@ -348,6 +419,7 @@ The server itself is in "The full setup" above. `docs/mcp_tools.md` describes it
 - `results/pdf_loss_test.json`: the one test-contract PDF result.
 - `contract_search/own.py`: your own contracts, kept in `my_contracts/`.
 - `contract_search/add_contract.py`: adds, lists and removes them from the command line.
+- `contract_search/own_task.py` and `results/own_task.json`: one request in which Claude Code adds a contract on its own and answers from it, and its result.
 - `results/mcp_own.json` and `results/mcp_claude_code.json`: each client's one run of the 30 tasks, with every tool call and reply.
 - `results/mcp_own_after_changes.json` and `results/mcp_claude_code_after_changes.json`: the same tasks run once more after the tools were changed on 17 December 2026.
 - `tests/`: checks that run on a tiny made-up data folder.
