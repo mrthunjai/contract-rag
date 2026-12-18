@@ -20,6 +20,15 @@ the same thing as the code the choices were made with.
 refuses to start if anything is uncommitted (so the choice is on record
 first) or if a test result already exists, and it writes the result, with the
 commit it ran from, to results/test_run.json.
+
+The other two LegalBench-RAG contract sets were never used to choose
+anything, so every one of their questions is a test question:
+
+    .venv/bin/python -m contract_search.final_run --subset contractnli --split all
+    .venv/bin/python -m contract_search.final_run --subset maud --split all
+
+These follow the same run-once rules and write results/test_run_<subset>.json.
+Step 1 picks among the contracts of that set only, as the benchmark does.
 """
 
 from __future__ import annotations
@@ -52,13 +61,41 @@ METHODS = {
 }
 TEST_RESULT = Path("results/test_run.json")
 REHEARSAL_RESULT = Path("cache/tuning_run.json")
+TUNED_ON = "cuad"
 TIMED = 100
 
 Rows = list[list[tuple[int, int]]]
 ScorePairs = Callable[[Sequence[tuple[str, str]]], list[float]]
 
 
-def refusal(result_exists: bool, uncommitted: str) -> str | None:
+def result_path(subset: str, split: str) -> Path:
+    """Where a run's result is written."""
+    if split == "tuning":
+        return REHEARSAL_RESULT
+    if split == "test":
+        return TEST_RESULT
+    return Path("results") / f"test_run_{subset}.json"
+
+
+def wrong_split(subset: str, split: str) -> str | None:
+    """Why this subset and split do not go together, or None if they do.
+
+    CUAD was split into tuning and test contracts. The other sets were never
+    used to choose anything, so all their questions are scored, once.
+    """
+    if subset == TUNED_ON and split == "all":
+        return "CUAD was split: use --split tuning or --split test."
+    if subset != TUNED_ON and split != "all":
+        return (
+            f"Nothing was tuned on {subset}, so every question is a test "
+            "question: use --split all."
+        )
+    return None
+
+
+def refusal(
+    result_exists: bool, uncommitted: str, target: Path = TEST_RESULT
+) -> str | None:
     """Why the test run must not start, or None if it may.
 
     `uncommitted` is the output of `git status --porcelain`: empty when
@@ -66,7 +103,7 @@ def refusal(result_exists: bool, uncommitted: str) -> str | None:
     """
     if result_exists:
         return (
-            f"{TEST_RESULT} already exists. The test contracts are scored once; "
+            f"{target} already exists. The test contracts are scored once; "
             "a second run would let the result be picked."
         )
     if uncommitted.strip():
@@ -139,13 +176,17 @@ def _git(*arguments: str) -> str:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    parser.add_argument("--split", choices=("tuning", "test"), required=True)
+    parser.add_argument("--split", choices=("tuning", "test", "all"), required=True)
     parser.add_argument("--data", type=Path, default=Path("data"))
-    parser.add_argument("--subset", default="cuad")
+    parser.add_argument("--subset", default=TUNED_ON)
     args = parser.parse_args()
 
-    if args.split == "test":
-        reason = refusal(TEST_RESULT.exists(), _git("status", "--porcelain"))
+    mismatch = wrong_split(args.subset, args.split)
+    if mismatch:
+        raise SystemExit(mismatch)
+    target = result_path(args.subset, args.split)
+    if args.split != "tuning":
+        reason = refusal(target.exists(), _git("status", "--porcelain"), target)
         if reason:
             raise SystemExit(reason)
 
@@ -153,8 +194,11 @@ def main() -> None:
     from contract_search.rerank import Reranker
 
     questions = load_questions(args.data / "benchmarks" / f"{args.subset}.json")
-    tuning, test = split_questions(questions, load_test_contracts())
-    group = tuning if args.split == "tuning" else test
+    if args.split == "all":
+        group = questions
+    else:
+        tuning, test = split_questions(questions, load_test_contracts())
+        group = tuning if args.split == "tuning" else test
     contracts = [question.contracts[0] for question in group]
 
     model = Model()
@@ -165,9 +209,18 @@ def main() -> None:
         chosen.SIZE,
         "keyword",
     )
-    vectors = passage_vectors(
-        corpus.texts, _not_saved, Path("cache") / f"{chosen.CUTTING}-{chosen.SIZE}.npz"
-    )
+    if args.subset == TUNED_ON:
+        vectors = passage_vectors(
+            corpus.texts,
+            _not_saved,
+            Path("cache") / f"{chosen.CUTTING}-{chosen.SIZE}.npz",
+        )
+    else:
+        vectors = passage_vectors(
+            corpus.texts,
+            model.passages,
+            Path("cache") / f"{args.subset}-{chosen.CUTTING}-{chosen.SIZE}.npz",
+        )
     texts = sorted(
         {text for q in group for text in (q.query, split_query(q.query)[1])}
     )
@@ -199,6 +252,7 @@ def main() -> None:
 
     names = list(METHODS)
     result = {
+        "subset": args.subset,
         "split": args.split,
         "run_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "commit": _git("rev-parse", "HEAD"),
@@ -230,12 +284,15 @@ def main() -> None:
             "found_and_marked": rows,
         },
     }
-    target = TEST_RESULT if args.split == "test" else REHEARSAL_RESULT
     target.parent.mkdir(parents=True, exist_ok=True)
     with open(target, "w", encoding="utf-8") as handle:
         json.dump(result, handle)
 
-    title = "TEST contracts" if args.split == "test" else "tuning contracts (rehearsal)"
+    title = {
+        "tuning": "tuning contracts (rehearsal)",
+        "test": "TEST contracts",
+        "all": f"{args.subset} (every question is a test question)",
+    }[args.split]
     print(
         f"{title}: {result['questions']:,} questions about {result['contracts']:,} "
         f"contracts; searching {result['contracts_searched']:,} contracts"

@@ -2145,3 +2145,40 @@ the person still marks every answer by hand before the search runs. This halves
 the person's work and keeps the check honest, because the questions cannot copy
 a contract's wording. The questions, the marking rule and the scoring are in
 `docs/unlabelled_questions.md`, committed before the contracts are picked.
+
+## 2026-12-18: stage 7d uses the two other contract sets instead (decided before running)
+
+Changed again, on the person's request: instead of three hand-marked contracts,
+stage 7d scores the chosen setup on the two other contract sets in
+LegalBench-RAG, whose answers experts already marked as character spans. The
+20 drafted questions stay in `docs/unlabelled_questions.md` for later.
+
+| Set | Contracts | Text | Questions | Marked passages |
+|---|---|---|---|---|
+| ContractNLI (non-disclosure agreements) | 95 | 1.0 M characters | 977 | 1,389 |
+| MAUD (merger agreements) | 150 | 52.7 M characters | 1,676 | 2,839 |
+
+Counted from the files (the paper lists 946 ContractNLI questions; the file has
+977, and all 977 are used). PrivacyQA, the fourth set, is left out: privacy
+policies are not agreements between two parties. Every answer span lies inside
+its file and every question points at one contract.
+
+Nothing was tuned on these sets, so every question is a test question and each
+set runs once, with the setup frozen at this commit: sentences of 500
+characters, keyword search finds the contract among that set's contracts only
+(as the benchmark does), embeddings rank inside it, the reranker re-orders the
+first 25, budget 2,000 characters. The same four methods are reported.
+
+Code changes before the run, none of them tuned on these sets:
+
+- `split_query` also reads ContractNLI's "Consider DBT's Mutual Non-Disclosure
+  Agreement; <question>" (581 of its 977 questions). Before, those questions
+  were searched inside the contract with the title still attached. All 4,042
+  CUAD questions split exactly as before (compared one by one).
+- `final_run --subset <set> --split all` scores every question, refuses a
+  second run, writes `results/test_run_<set>.json`, and keeps its passage
+  vectors in `cache/<set>-sentences-500.npz`.
+
+What this does not test: PDFs (these sets are plain text), contracts newer than
+the models, and questions in a person's own words (every question follows the
+benchmark's template, which names the parties).

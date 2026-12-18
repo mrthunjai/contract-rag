@@ -110,6 +110,19 @@ class LoaderTest(unittest.TestCase):
         )
         self.assertEqual(split_query("No pattern here"), (None, "No pattern here"))
 
+    def test_split_query_also_reads_the_contractnli_wording(self) -> None:
+        self.assertEqual(
+            split_query("Consider São Paulo Ltda's Mutual NDA; Is it one-sided?"),
+            ("São Paulo Ltda's Mutual NDA", "Is it one-sided?"),
+        )
+        self.assertEqual(
+            split_query("Consider this; no title"), ("this", "no title")
+        )
+        self.assertEqual(
+            split_query("Consider carefully what it says"),
+            (None, "Consider carefully what it says"),
+        )
+
     def test_bad_spans_are_reported(self) -> None:
         lengths = {"cuad/supply.txt": len(SUPPLY)}
         good = self.questions[0]

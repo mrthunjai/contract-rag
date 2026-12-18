@@ -27,6 +27,8 @@ from contract_search.data import (
 )
 
 PREFIX = "Consider the "
+# ContractNLI also writes "Consider <party>'s <title>; <question>".
+SHORT_PREFIX = "Consider "
 
 
 def summarise(values: list[int]) -> str:
@@ -42,11 +44,15 @@ def summarise(values: list[int]) -> str:
 def split_query(query: str) -> tuple[str | None, str]:
     """Split "Consider the <title>; <question>" into (title, question).
 
-    Returns (None, query) when the query does not follow that pattern.
+    ContractNLI's "Consider DBT's Mutual Non-Disclosure Agreement; <question>"
+    splits the same way, with "DBT's Mutual Non-Disclosure Agreement" as the
+    title. Every CUAD question starts with "Consider the ", so it splits as
+    before. Returns (None, query) when the query follows neither pattern.
     """
-    if query.startswith(PREFIX) and "; " in query:
-        title, question = query[len(PREFIX) :].split("; ", 1)
-        return title, question
+    for prefix in (PREFIX, SHORT_PREFIX):
+        if query.startswith(prefix) and "; " in query:
+            title, question = query[len(prefix) :].split("; ", 1)
+            return title, question
     return None, query
 
 

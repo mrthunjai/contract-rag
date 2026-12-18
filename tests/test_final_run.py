@@ -23,7 +23,9 @@ if np is not None:
         difference,
         evaluate,
         refusal,
+        result_path,
         summary,
+        wrong_split,
     )
 
 ALPHA = (
@@ -69,6 +71,21 @@ class RunOnce(unittest.TestCase):
     def test_an_existing_result_is_reported_first(self):
         reason = refusal(result_exists=True, uncommitted="?? new_file.py")
         self.assertIn("already exists", reason)
+
+    def test_the_untuned_sets_are_scored_whole_and_cuad_is_not(self):
+        self.assertIsNone(wrong_split("cuad", "test"))
+        self.assertIsNone(wrong_split("cuad", "tuning"))
+        self.assertIsNone(wrong_split("maud", "all"))
+        self.assertIn("--split", wrong_split("cuad", "all"))
+        self.assertIn("--split all", wrong_split("maud", "test"))
+        self.assertIn("--split all", wrong_split("contractnli", "tuning"))
+
+    def test_each_set_has_its_own_result_and_it_also_runs_once(self):
+        self.assertEqual(result_path("cuad", "test"), Path("results/test_run.json"))
+        maud = result_path("maud", "all")
+        self.assertEqual(maud, Path("results/test_run_maud.json"))
+        self.assertNotEqual(maud, result_path("contractnli", "all"))
+        self.assertIn(str(maud), refusal(True, "", maud))
 
 
 @unittest.skipIf(np is None, "numpy is not installed")
