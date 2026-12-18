@@ -2136,3 +2136,12 @@ start: 13.6 s (models loading); the next: 0.8 s.
 
 Not checked yet: an assistant (Claude Code) adding a file on its own (7e), and
 the search on contracts nobody labelled (7d).
+
+## 2026-12-18: stage 7d questions written before any contract is chosen
+
+Changed from the plan: the 20 questions are drafted by the assistant, not the
+person, from CUAD's clause types and before any contract is chosen or opened;
+the person still marks every answer by hand before the search runs. This halves
+the person's work and keeps the check honest, because the questions cannot copy
+a contract's wording. The questions, the marking rule and the scoring are in
+`docs/unlabelled_questions.md`, committed before the contracts are picked.
