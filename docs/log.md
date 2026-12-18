@@ -2227,3 +2227,53 @@ committed results and keyword search only:
 These numbers stand as the test results. Finding the contract by its title
 alone is a lead, not a result: it would have to be chosen on CUAD's tuning
 contracts, and these two sets could not then be scored again as unseen.
+
+## 2026-12-18: two fixes, chosen on the CUAD tuning contracts
+
+Both ideas came from reading the ContractNLI and MAUD results, so those two sets
+cannot show whether the fixes work: they have been looked at. The fixes were
+measured on the CUAD tuning contracts only (`contract_search/find_by_title.py`
+and `contract_search/long_depth.py`), and need fresh labelled contracts to be
+tested.
+
+**Fix 1: find the contract by its name.** Step 1 searches with the title in
+"Consider the <title>; <question>" (or the name an assistant passes in
+`contract`), and with the whole question only when there is no name.
+
+| CUAD tuning, 2,818 questions | Whole question | Title only |
+|---|---|---|
+| Keyword finds the right contract | 99.1% [98.0, 100.0] | 99.1% [98.1, 100.0] |
+| Embedding finds the right contract | 97.5% [96.1, 98.7] | 98.2% [96.5, 99.5] |
+
+Keyword, title minus whole: +0.0 [+0.0, +0.1]. No cost on CUAD, whose questions
+are short; it removes the shared NDA wording that outweighed the party name in
+ContractNLI. The server now searches the `contract` words alone; a new test
+fails on the old code (it picked the contract the question's words fit) and
+passes on the new.
+
+**Fix 2: read deeper in long contracts.** Step 2 measured alone (the right
+contract given) on the 611 tuning questions about the 51 contracts of 100,000
+characters or more, the length of MAUD's shortest. Each question's passages were
+scored by the reranker once and the scores reused for every depth. Recall at
+2,000 characters:
+
+| Inside the contract | No reranker | Reranker reads 25 | 50 | 100 |
+|---|---|---|---|---|
+| Embedding | 38.1% | **51.7%** (before) | 52.6% | **54.4%** |
+| Keyword and embedding merged | 36.2% | 48.9% | 51.8% | 53.9% |
+
+Embedding at 100 against 25: +2.6 [+0.7, +4.6], more than chance; 50 against
+25: +0.8 [-0.7, +2.5], may be chance. At 5,000 characters, 66.0% against 60.1%.
+Chosen: the reranker reads 100 passages in contracts of 100,000 characters or
+more, 25 otherwise (on all tuning contracts 50 was no better than 25, 15
+December). Cost: about four times the reranking time on long contracts, roughly
+2.4 s a question instead of 0.6 s. The gain is small; it will not close MAUD's
+gap, where the short label-like questions are the larger problem.
+
+`chosen.py` gains `FIND_WITH`, `LONG_CONTRACT`, `LONG_DEPTH` and `depth_for`;
+`final_run` and the server use them. The older stage scripts (`answer_run`,
+`misses`, `rerank_compare`, `pdf_loss`) are unchanged so they still reproduce
+their logged numbers. One test was changed and why: the made-up embedding model
+in `test_final_run` needed a vector for the title, because step 1 now searches
+with it; it points at the wrong contract, as the whole question's did, so every
+assertion still checks what it checked.

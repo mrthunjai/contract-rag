@@ -56,6 +56,12 @@ def split_query(query: str) -> tuple[str | None, str]:
     return None, query
 
 
+def finding_words(query: str) -> str:
+    """What step 1 searches with: the title when the query has one, else all of it."""
+    title, _ = split_query(query)
+    return title if title else query
+
+
 def find_bad_spans(
     questions: list[Question], lengths: dict[str, int]
 ) -> list[tuple[str, str]]:

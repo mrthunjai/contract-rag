@@ -275,9 +275,10 @@ class Search:
                 f"No contract has the id {named!r}. To find a contract, put words that "
                 "name it (the parties and the kind of agreement) in `contract` instead."
             )
-        # Stage 3 measured this step on the benchmark's wording, "Consider the
-        # <contract>; <question>", so the same wording is built here.
-        whole = f"Consider the {named}; {question}" if named else question
+        # The contract's name alone when there is one (chosen.FIND_WITH,
+        # 18 December): the question's own wording is shared by many contracts
+        # and can outweigh the name. With no name, the question is all there is.
+        whole = named if named else question
         # The first contract in this order is the one stage 3's step 1 picks.
         order = contracts_in_order(
             searcher.indexes[chosen.FIND],
@@ -311,8 +312,9 @@ class Search:
             found, others = self._contract(question, named, searcher)
             corpus = searcher.corpus
             first = searcher.search_inside(question, found, chosen.INSIDE)
-            pairs = [(question, corpus.texts[number]) for number in first[: chosen.DEPTH]]
-            final = reorder(first, self._reranker.scores(pairs), chosen.DEPTH)
+            reads = chosen.depth_for(len(self._library.text(found)))
+            pairs = [(question, corpus.texts[number]) for number in first[:reads]]
+            final = reorder(first, self._reranker.scores(pairs), reads)
         ranked = [corpus.passages[number] for number in final]
         # The stage 3 rule: passages in ranked order until the allowance is used.
         kept = keep_within_budget(ranked, max_characters).get(found, []) if ranked else []

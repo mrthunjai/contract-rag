@@ -33,7 +33,9 @@ question scores 80%. 1,224 questions, searching all 462 contracts.
 *Keyword* counts shared words; *Embedding* compares meaning with a small open
 model; *Combined* uses keywords to find the contract and meaning inside it;
 *Reranked* adds a second model that rereads the best 25 passages, and is the
-setup chosen. Numbers in brackets are 95% intervals: the range the figure would
+setup chosen. Two changes came after these figures were measured (18 December,
+`docs/log.md`): the contract is found by its name alone, and in contracts of
+100,000 characters or more the reranker reads 100 passages. Numbers in brackets are 95% intervals: the range the figure would
 likely fall in on other contracts like these.
 
 **Answering.** A model is shown either the 12,000 characters the search picks or

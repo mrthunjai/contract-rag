@@ -42,9 +42,15 @@ WHOLE = (
     "Which laws is this governed by?"
 )
 ACTUAL = "Which laws is this governed by?"
+TITLE = "Supply Agreement between Alpha Widgets and Beta Metals"
 
 
 class Chosen(unittest.TestCase):
+    def test_long_contracts_get_the_deeper_reranking(self):
+        self.assertEqual(chosen.depth_for(chosen.LONG_CONTRACT - 1), chosen.DEPTH)
+        self.assertEqual(chosen.depth_for(chosen.LONG_CONTRACT), chosen.LONG_DEPTH)
+        self.assertGreater(chosen.LONG_DEPTH, chosen.DEPTH)
+
     def test_the_chosen_setup_names_things_that_exist(self):
         self.assertIn(chosen.CUTTING, CUTTINGS)
         self.assertIn(chosen.FIND, ("keyword", "embedding"))
@@ -103,13 +109,15 @@ class FourMethods(unittest.TestCase):
         )
         # A made-up model on a flat sheet. For the actual question it ranks
         # alpha's passages 1, 0, 2, so the answer (passage 2) comes last. For
-        # the whole question it points at gamma, the wrong contract.
+        # the title (what step 1 searches with) and the whole question it
+        # points at gamma, the wrong contract.
         vectors = np.array(
             [(0.8, 0.6), (1, 0), (0.6, 0.8), (0, 1), (0, 1)], dtype=np.float32
         )
         known = {
             ACTUAL: np.array((1, 0), dtype=np.float32),
             WHOLE: np.array((0, 1), dtype=np.float32),
+            TITLE: np.array((0, 1), dtype=np.float32),
         }
         self.searcher = Searcher(corpus, EmbeddingIndex(vectors, None, known))
         start = ALPHA.index("Nevada")
@@ -153,6 +161,19 @@ class FourMethods(unittest.TestCase):
         self.assertEqual([question for question, _ in pairs], [ACTUAL, ACTUAL])
         self.assertEqual(len(pairs), 2)
         self.assertNotIn("Nevada", "".join(passage for _, passage in pairs))
+
+    def test_the_depth_can_follow_the_contract_length(self):
+        lengths = []
+
+        def two(characters):
+            lengths.append(characters)
+            return 2
+
+        self.rows(depth=two)
+        [pairs] = self.seen_pairs
+        self.assertEqual(len(pairs), 2)
+        # Asked once, with alpha's length (its last passage ends at its end).
+        self.assertEqual(lengths, [len(ALPHA.rstrip("\n"))])
 
     def test_reranking_changes_nothing_beyond_its_depth(self):
         # At depth 2 the answer (third) is out of the reranker's reach.

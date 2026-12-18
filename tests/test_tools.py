@@ -12,6 +12,7 @@ from pathlib import Path
 
 from contract_search.choose import Searcher
 from contract_search.compare import Corpus
+from contract_search import chosen
 from contract_search.tools import STRETCH_MAX, Library, Problem, Search, citation
 
 ALPHA = (
@@ -31,6 +32,17 @@ class NoOpinion:
     """A reranker that scores every passage the same, so the first order is kept."""
 
     def scores(self, pairs):
+        return [0.0] * len(pairs)
+
+
+class Counts:
+    """A reranker with no opinion that notes how many passages it was given."""
+
+    def __init__(self):
+        self.sizes = []
+
+    def scores(self, pairs):
+        self.sizes.append(len(pairs))
         return [0.0] * len(pairs)
 
 
@@ -218,6 +230,40 @@ class SearchContracts(Base):
         search = Search(self.library, searcher, NoOpinion())
         for question in ("What must Alpha Widgets pay Beta Metals monthly?", "licence for São Paulo", "agreement"):
             self.assertEqual(search.search(question)["contract"], searcher.find_contract(question, "keyword"))
+
+    def test_a_named_contract_wins_over_question_words_that_fit_another(self):
+        # The question's words all come from alpha; the name is gamma's.
+        question = (
+            "Is this Agreement governed by the laws of Nevada, without regard to "
+            "conflicts, and may neither party assign this Agreement?"
+        )
+        self.assertEqual(self.search().search(question)["contract"], A)
+        got = self.search().search(question, contract="Gamma Software and Delta Bank")
+        self.assertEqual(got["contract"], G)
+
+    def test_the_reranker_reads_more_passages_in_a_long_contract(self):
+        long = "cuad/long.txt"
+        clause = "Each party shall keep the records for seven years. "
+        text = "Records Agreement between Epsilon and Zeta.\n" + clause * (
+            chosen.LONG_CONTRACT // len(clause) + 1
+        )
+        (self.corpus_dir / long).write_text(text, encoding="utf-8")
+        self.library = Library(self.corpus_dir, [A, G, long], self.out)
+        corpus = Corpus(self.corpus_dir, [A, G, long], "sentences", 60)
+        counted = Counts()
+        searcher = Searcher(corpus, corpus.index)
+        search = Search(self.library, searcher, counted)
+        search.search("How long are records kept?", contract=long)
+        search.search("Is this Agreement governed by the laws of Nevada?", contract=A)
+        found_in_alpha = searcher.search_inside(
+            "Is this Agreement governed by the laws of Nevada?", A, chosen.INSIDE
+        )
+        # The long contract: the deeper depth. In short alpha the search finds
+        # fewer passages than DEPTH, and the reranker reads all it found.
+        self.assertGreater(len(found_in_alpha), 0)
+        self.assertEqual(
+            counted.sizes, [chosen.LONG_DEPTH, min(chosen.DEPTH, len(found_in_alpha))]
+        )
 
     def test_with_no_contract_given_the_question_alone_picks_it(self):
         got = self.search().search("What must Alpha Widgets pay Beta Metals monthly?")

@@ -46,7 +46,7 @@ from contract_search import chosen
 from contract_search.choose import Searcher, _not_saved, hits, recalls
 from contract_search.compare import Corpus
 from contract_search.data import Question, load_questions
-from contract_search.inspect_data import split_query
+from contract_search.inspect_data import finding_words, split_query
 from contract_search.intervals import excludes_zero, interval
 from contract_search.rerank import RERANKERS, reorder
 from contract_search.scoring import BUDGET, BUDGETS, score_question
@@ -65,6 +65,7 @@ TUNED_ON = "cuad"
 TIMED = 100
 
 Rows = list[list[tuple[int, int]]]
+Depth = int | Callable[[int], int]
 ScorePairs = Callable[[Sequence[tuple[str, str]]], list[float]]
 
 
@@ -118,25 +119,35 @@ def evaluate(
     questions: Sequence[Question],
     searcher: Searcher,
     score_pairs: ScorePairs,
-    depth: int,
+    depth: Depth,
 ) -> dict[str, Rows]:
-    """For each method: (found, marked) characters per question and budget."""
+    """For each method: (found, marked) characters per question and budget.
+
+    `depth` is how many passages the reranker reads: a number, or a function
+    of the contract's length in characters (chosen.depth_for).
+    """
     rows: dict[str, Rows] = {name: [] for name in METHODS}
     for question in questions:
         _, actual_question = split_query(question.query)
         for name, (find, inside, reranked) in METHODS.items():
-            contract = searcher.find_contract(question.query, find)
+            contract = searcher.find_contract(finding_words(question.query), find)
             ranking = (
                 searcher.search_inside(actual_question, contract, inside)
                 if contract
                 else []
             )
             if reranked:
+                if not callable(depth):
+                    reads = depth
+                elif contract:
+                    reads = depth(characters(searcher.corpus, contract))
+                else:
+                    reads = 0
                 pairs = [
                     (actual_question, searcher.corpus.texts[number])
-                    for number in ranking[:depth]
+                    for number in ranking[:reads]
                 ]
-                ranking = reorder(ranking, score_pairs(pairs), depth)
+                ranking = reorder(ranking, score_pairs(pairs), reads)
             retrieved = [searcher.corpus.passages[number] for number in ranking]
             row = []
             for budget in BUDGETS:
@@ -144,6 +155,12 @@ def evaluate(
                 row.append((score.found_chars, score.marked_chars))
             rows[name].append(row)
     return rows
+
+
+def characters(corpus: Corpus, contract: str) -> int:
+    """A contract's length: where its last passage ends."""
+    first, last = corpus.ranges[contract]
+    return corpus.passages[last - 1].end if last > first else 0
 
 
 def summary(rows: Rows, contracts: Sequence[str]) -> dict:
@@ -222,13 +239,17 @@ def main() -> None:
             Path("cache") / f"{args.subset}-{chosen.CUTTING}-{chosen.SIZE}.npz",
         )
     texts = sorted(
-        {text for q in group for text in (q.query, split_query(q.query)[1])}
+        {
+            text
+            for q in group
+            for text in (finding_words(q.query), split_query(q.query)[1])
+        }
     )
     known = dict(zip(texts, model.queries(texts)))
     searcher = Searcher(corpus, EmbeddingIndex(vectors, model.queries, known))
     reranker = Reranker(chosen.RERANKER)
 
-    rows = evaluate(group, searcher, reranker.scores, chosen.DEPTH)
+    rows = evaluate(group, searcher, reranker.scores, chosen.depth_for)
 
     # Time per question for the chosen setup, one question at a time.
     step = max(1, len(group) // TIMED)
@@ -237,7 +258,7 @@ def main() -> None:
         _, actual_question = split_query(question.query)
         fresh = Searcher(corpus, EmbeddingIndex(vectors, model.queries))
         started = time.perf_counter()
-        contract = fresh.find_contract(question.query, chosen.FIND)
+        contract = fresh.find_contract(finding_words(question.query), chosen.FIND)
         ranking = (
             fresh.search_inside(actual_question, contract, chosen.INSIDE)
             if contract
@@ -245,9 +266,8 @@ def main() -> None:
         )
         search_ms.append(1_000 * (time.perf_counter() - started))
         started = time.perf_counter()
-        reranker.scores(
-            [(actual_question, corpus.texts[n]) for n in ranking[: chosen.DEPTH]]
-        )
+        reads = chosen.depth_for(characters(corpus, contract)) if contract else 0
+        reranker.scores([(actual_question, corpus.texts[n]) for n in ranking[:reads]])
         rerank_ms.append(1_000 * (time.perf_counter() - started))
 
     names = list(METHODS)
@@ -265,9 +285,12 @@ def main() -> None:
             "cutting": chosen.CUTTING,
             "size": chosen.SIZE,
             "find": chosen.FIND,
+            "find_with": chosen.FIND_WITH,
             "inside": chosen.INSIDE,
             "reranker": RERANKERS[chosen.RERANKER][0],
             "depth": chosen.DEPTH,
+            "long_contract": chosen.LONG_CONTRACT,
+            "long_depth": chosen.LONG_DEPTH,
         },
         "methods": {name: summary(rows[name], contracts) for name in names},
         "differences": {

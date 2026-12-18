@@ -17,7 +17,7 @@ from contract_search.data import (
     read_contract,
     span_text,
 )
-from contract_search.inspect_data import find_bad_spans, split_query
+from contract_search.inspect_data import find_bad_spans, finding_words, split_query
 
 # The second contract has Windows line endings and non-ASCII text on purpose:
 # offsets only line up when the file is read the way read_contract reads it.
@@ -109,6 +109,13 @@ class LoaderTest(unittest.TestCase):
             ("Acordo de Licença", "What is the governing law for this contract?"),
         )
         self.assertEqual(split_query("No pattern here"), (None, "No pattern here"))
+
+    def test_step_1_searches_with_the_title_when_there_is_one(self) -> None:
+        self.assertEqual(
+            finding_words("Consider the Acordo de Licença; Which law applies?"),
+            "Acordo de Licença",
+        )
+        self.assertEqual(finding_words("Which law applies?"), "Which law applies?")
 
     def test_split_query_also_reads_the_contractnli_wording(self) -> None:
         self.assertEqual(

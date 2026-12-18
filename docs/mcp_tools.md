@@ -50,9 +50,11 @@ length), `other_contracts` (the next two contracts for the description, each wit
 its id and opening words; empty when the contract was given by id), and
 `excerpts`, a list of `{start, end, text}` in contract order.
 
-How it works: the chosen setup of stage 3, unchanged. Keyword search picks the
-contract, embedding search ranks its passages, a reranker re-orders the first 25,
-and passages are kept in ranked order up to `max_characters`.
+How it works: the chosen setup of stage 3, with two changes from 18 December
+(`docs/log.md`). Keyword search picks the contract, from its name when one is
+given; embedding search ranks its passages; a reranker re-orders the first 25
+(the first 100 in a contract of 100,000 characters or more); and passages are
+kept in ranked order up to `max_characters`.
 
 Why the default is 12,000: on the tuning contracts 5,000 characters gave 5.3
 points fewer correct answers and 2,000 gave 11.7 fewer (`docs/context_budget.md`).
@@ -160,10 +162,11 @@ Decided on 16 December 2026, after the draft was reviewed:
 
 Found while building:
 
-- **A contract named in words.** Stage 3 measured the find-the-contract step on
-  the benchmark's wording, "Consider the <contract>; <question>". So when
-  `contract` is words and not an id, the search builds exactly that sentence from
-  the two inputs. With `contract` left out, the question alone is used.
+- **A contract named in words.** When `contract` is words and not an id, the
+  search looks for those words alone (since 18 December; before, it built the
+  benchmark's "Consider the <contract>; <question>"). A question's own wording is
+  shared by many contracts and can outweigh the name. With `contract` left out,
+  the question alone is used.
 - **Something that looks like an id but is not one is refused.** A `contract`
   ending in `.txt` that matches no contract is an error, not a search by its
   words: a slightly wrong id should not quietly become a guess.
@@ -275,8 +278,9 @@ machine):
 ## Limits
 
 - **The search step was measured on one wording.** Stage 3 used the benchmark's
-  "Consider the <contract>; <question>". A person's wording, and a question with
-  no contract named, are not measured. Tasks 11 and 12 are a first look.
+  "Consider the <contract>; <question>"; finding by the name alone was measured
+  on the same questions. A person's wording, and a question with no contract
+  named, are not measured. Tasks 11 and 12 are a first look.
 - **Start-up.** The server loads two models (about 2.4 GB on disk); the first
   search waits for them.
 - **The file link is local.** `clause_as_tracked_change` returns a path on the
