@@ -112,7 +112,8 @@ Needs Python 3.11 or later and git; no packages.
 
 ## The full setup
 
-The chosen search and the MCP server need three packages, two models (about
+The chosen search and the MCP server need four packages (a fifth, pypdf,
+reads PDF files of your own), two models (about
 2.4 GB) and a vector for every passage, made once: longer than five minutes,
 mostly the download and then several minutes of computing. These are the
 versions the numbers were measured with. Install into a folder inside the
@@ -123,7 +124,7 @@ python3 -m venv .venv
 ```
 
 ```bash
-.venv/bin/python -m pip install "sentence-transformers==6.3.0" "numpy==2.5.5" "torch==2.15.0" "mcp==2.3.0"
+.venv/bin/python -m pip install "sentence-transformers==6.3.0" "numpy==2.5.5" "torch==2.15.0" "mcp==2.3.0" "pypdf==7.4.0"
 ```
 
 ```bash
@@ -141,13 +142,52 @@ claude mcp add -e PYTHONPATH="$PWD" contract-search -- "$PWD/.venv/bin/python" -
 ```
 
 The assistant starts the server itself and talks to it over standard input and
-output. `docs/mcp_tools.md` has the four tools and the setting for Claude Desktop.
+output. `docs/mcp_tools.md` has the five tools and the setting for Claude Desktop.
 
 **The query log.** Each tool call adds one line to `out/query_log.jsonl`: the
 tool, the time it finished, whether it worked, how many results came back and
 how long it took. What was asked is never written unless the server is started
 with `--log-questions`; `--no-log` turns the log off.
 `python3 -m contract_search.query_log` summarises it.
+
+## Your own contracts
+
+Add a contract of your own and it is searched, read, cited and written as a
+tracked change like the 462. Everything stays on your machine.
+
+```bash
+.venv/bin/python -m contract_search.add_contract "/path/to/Supply Agreement.pdf"
+```
+
+```bash
+.venv/bin/python -m contract_search.search --full "Which law governs this agreement?"
+```
+
+- **Files.** A PDF with selectable text, a Word file (`.docx`) or a plain-text
+  file (`.txt`). A scanned PDF (pictures of the pages) is refused with the reason;
+  there is no OCR. In Word files, tracked changes are read as if accepted.
+- **From an assistant.** The MCP server's fifth tool adds a file when you ask,
+  for example "add /path/to/lease.pdf and tell me the notice period".
+- **Which contracts are searched.** Once you have added any, searches look only
+  in yours; `--collection benchmark` (or the tool's `collection` input) searches
+  the 462. Every result says which collection it came from. The two steps stay
+  the same: find the contract, then search inside it.
+- **Page numbers.** Excerpts, quotes and tracked changes from a PDF give the page
+  as well as the character positions, so you can find the clause in the file.
+- **Where it is kept.** `my_contracts/`: a copy of each file, the text read from
+  it and its passage vectors. Git ignores the folder, and a test checks it. The
+  query log never holds a file name, even with `--log-questions`.
+- **Listing and removing.** `--list` shows what you added; `--remove mine/<name>.txt`
+  deletes a contract and its copies.
+
+**What reading a PDF costs, measured.** CUAD also publishes every contract as
+the original PDF, so the same questions can be asked of both. On the 139 test
+contracts (run once): 98.0% of the marked answer text is still there in the text
+read from the PDFs, and the chosen search finds 61.1% [57.8, 64.5] of it in 2,000
+characters, against 63.9% from the clean text, about 3 points lower. Rejoining
+each PDF page's printed lines into paragraphs before cutting won 3.9 points of
+that back on the tuning contracts. `docs/log.md` (17 and 18 December) has the
+details.
 
 ## Every step again
 
@@ -250,7 +290,7 @@ kept the answer (no model calls, about 15 minutes):
 
 ### The MCP server's tasks
 
-The server itself is in "The full setup" above. `docs/mcp_tools.md` describes its four tools and how to connect Claude Code or Claude Desktop. The server needs the data, the saved passage vectors in `cache/` and the two models in `models/` from the steps above; it loads the models in the background and the first search waits for them.
+The server itself is in "The full setup" above. `docs/mcp_tools.md` describes its five tools and how to connect Claude Code or Claude Desktop. The server needs the data, the saved passage vectors in `cache/` and the two models in `models/` from the steps above; it loads the models in the background and the first search waits for them.
 
 `docs/mcp_tasks.md` has the 30 tasks the tools are judged on and the rule that decides success. To run them (each asks a model, so each costs money or plan usage):
 
@@ -292,7 +332,7 @@ The server itself is in "The full setup" above. `docs/mcp_tools.md` describes it
 - `contract_search/chosen_answers.py`: the amount of text and the models chosen on the tuning contracts.
 - `contract_search/answer_shown.py`: splits a result by whether the excerpts held the answer.
 - `results/answers_test.json`: the one test-contract answer result, with every reply and the commit it ran from.
-- `contract_search/tools.py`: what the four MCP tools do, as plain Python with no MCP in it.
+- `contract_search/tools.py`: what the five MCP tools do, as plain Python with no MCP in it.
 - `contract_search/tracked_change.py`: writes a Word file with a clause as a tracked insertion, from scratch.
 - `contract_search/mcp_server.py`: the MCP server: each tool's name, description, inputs and result.
 - `tasks/mcp_tasks.json` and `contract_search/mcp_tasks.py`: the 30 tasks, and the check of them against the data.
@@ -301,6 +341,11 @@ The server itself is in "The full setup" above. `docs/mcp_tools.md` describes it
 - `contract_search/mcp_claude_code.py`: runs the tasks from Claude Code and reads its output.
 - `contract_search/runner_up.py`: measures where the right contract stands when the search's first pick is wrong.
 - `contract_search/local_paths.py`: keeps this machine's folder names out of saved results.
+- `contract_search/readers.py`: reads PDF, Word and text files, with where each page starts.
+- `contract_search/pdf_loss.py`: measures what PDF reading loses against the clean text.
+- `results/pdf_loss_test.json`: the one test-contract PDF result.
+- `contract_search/own.py`: your own contracts, kept in `my_contracts/`.
+- `contract_search/add_contract.py`: adds, lists and removes them from the command line.
 - `results/mcp_own.json` and `results/mcp_claude_code.json`: each client's one run of the 30 tasks, with every tool call and reply.
 - `results/mcp_own_after_changes.json` and `results/mcp_claude_code_after_changes.json`: the same tasks run once more after the tools were changed on 17 December 2026.
 - `tests/`: checks that run on a tiny made-up data folder.
@@ -309,7 +354,7 @@ The server itself is in "The full setup" above. `docs/mcp_tools.md` describes it
 - `docs/decision_record.md`: the chosen setup, the alternatives rejected and the limits, on one page.
 - `docs/misses.md`: ten misses explained, and the same breakdown across all misses.
 - `docs/answer_rule.md`: the grading rule and the prompt budget, written before any answer existed.
-- `docs/mcp_tools.md`: the four tools, the alternatives rejected, and what building them settled.
+- `docs/mcp_tools.md`: the five tools, the alternatives rejected, and what building them settled.
 - `docs/mcp_tasks.md`: the 30 tasks and the success rule, written before the server.
 - `docs/context_budget.md`: what is dropped when the text does not fit, and the trade of accuracy for cost, on one page.
 

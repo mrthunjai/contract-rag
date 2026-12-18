@@ -19,7 +19,16 @@ from pathlib import Path
 
 from contract_search import chosen
 from contract_search.scoring import BUDGET
-from contract_search.tools import SEARCH_MAX, SEARCH_MIN, Library, Problem, Search
+from contract_search.own import FOLDER, OwnContracts
+from contract_search.tools import (
+    COLLECTIONS,
+    SEARCH_MAX,
+    SEARCH_MIN,
+    Library,
+    Problem,
+    Search,
+    own_searcher,
+)
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -40,13 +49,16 @@ def keyword_search(library: Library, data_dir: Path) -> Search:
 
     contracts = contracts_in(load_questions(data_dir / "benchmarks" / "cuad.json"))
     corpus = Corpus(data_dir / "corpus", contracts, chosen.CUTTING, chosen.SIZE, "keyword")
+    own = library.own
+    make_own = None if own is None else (lambda ids: own_searcher(own.folder, ids))
     # The keyword index is given in the embedding index's place; the two are used the same way.
-    return Search(library, Searcher(corpus, corpus.index), KeepsTheOrder())
+    return Search(library, Searcher(corpus, corpus.index), KeepsTheOrder(), make_own)
 
 
 def shown(result: dict) -> list[str]:
     """A search result as lines of text for a person."""
     lines = [
+        f"Collection: {'your own contracts' if result['collection'] == 'own' else 'the benchmark'}",
         f"Contract: {result['contract']}",
         f"  opens:  {result['contract_opening'][:110]}",
     ]
@@ -59,7 +71,11 @@ def shown(result: dict) -> list[str]:
     )
     for excerpt in result["excerpts"]:
         lines.append("")
-        lines.append(f"[characters {excerpt['start']:,} to {excerpt['end']:,}]")
+        where = f"characters {excerpt['start']:,} to {excerpt['end']:,}"
+        if "pages" in excerpt:
+            first, last = excerpt["pages"]
+            where += f", page {first}" if first == last else f", pages {first} to {last}"
+        lines.append(f"[{where}]")
         lines.append(" ".join(excerpt["text"].split()))
     return lines
 
@@ -70,6 +86,11 @@ def main() -> None:
     parser.add_argument("--contract", help="an id, or words that name the contract")
     parser.add_argument("--characters", type=int, default=BUDGET, help="how much text to return")
     parser.add_argument("--full", action="store_true", help="use the chosen setup (needs the models)")
+    parser.add_argument(
+        "--collection",
+        choices=COLLECTIONS,
+        help="your own contracts or the benchmark (default: your own, once any are added)",
+    )
     parser.add_argument("--data", type=Path, default=ROOT / "data")
     args = parser.parse_args()
     if not SEARCH_MIN <= args.characters <= SEARCH_MAX:
@@ -81,7 +102,9 @@ def main() -> None:
     from contract_search.split import contracts_in
 
     contracts = contracts_in(load_questions(args.data / "benchmarks" / "cuad.json"))
-    library = Library(args.data / "corpus", contracts, ROOT / "out" / "tracked_changes")
+    library = Library(
+        args.data / "corpus", contracts, ROOT / "out" / "tracked_changes", OwnContracts(ROOT / FOLDER)
+    )
     if args.full:
         from contract_search.prepare import missing, packages_missing
         from contract_search.tools import load_search
@@ -97,7 +120,7 @@ def main() -> None:
     else:
         search = keyword_search(library, args.data)
     try:
-        result = search.search(args.question, args.contract, args.characters)
+        result = search.search(args.question, args.contract, args.characters, args.collection)
     except Problem as problem:
         raise SystemExit(str(problem)) from problem
     print("Chosen setup." if args.full else "Keyword search only (the weakest method measured).")

@@ -31,11 +31,12 @@ class FakeSearch:
     def __init__(self):
         self.asked = []
 
-    def search(self, question, contract, max_characters):
-        self.asked.append((question, contract, max_characters))
+    def search(self, question, contract, max_characters, collection=None):
+        self.asked.append((question, contract, max_characters, collection))
         if contract == "nothing.txt":
             raise Problem("No contract has the id 'nothing.txt'.")
         return {
+            "collection": "benchmark",
             "contract": A,
             "contract_opening": "Supply Agreement",
             "contract_characters": len(TEXT),
@@ -70,11 +71,12 @@ class Server(unittest.TestCase):
 
         return asyncio.run(go())
 
-    def test_the_four_tools_are_listed_each_with_a_description_and_both_schemas(self):
+    def test_the_five_tools_are_listed_each_with_a_description_and_both_schemas(self):
         tools, instructions = self.tools()
+        # Stage 7c (18 Dec 2026) added the fifth, for adding a contract of your own.
         self.assertEqual(
             [tool.name for tool in tools],
-            ["search_contracts", "read_section", "get_citation", "clause_as_tracked_change"],
+            ["search_contracts", "read_section", "get_citation", "clause_as_tracked_change", "add_contract"],
         )
         for tool in tools:
             self.assertTrue(tool.title)
@@ -146,7 +148,7 @@ class Server(unittest.TestCase):
         self.call("search_contracts", {"question": "Qual é a lei aplicável?", "contract": "supply agreement"})
         self.assertEqual(lines()[0]["inputs"]["question"], "Qual é a lei aplicável?")
 
-    def test_only_the_tool_that_writes_a_file_is_marked_as_changing_something(self):
+    def test_only_the_tools_that_write_files_are_marked_as_changing_something(self):
         tools, _ = self.tools()
         marks = {tool.name: tool.annotations.read_only_hint for tool in tools}
         self.assertEqual(
@@ -156,6 +158,8 @@ class Server(unittest.TestCase):
                 "read_section": True,
                 "get_citation": True,
                 "clause_as_tracked_change": False,
+                # Added in stage 7c: it copies the file into my_contracts/.
+                "add_contract": False,
             },
         )
         for tool in tools:
@@ -170,7 +174,8 @@ class Server(unittest.TestCase):
         self.assertEqual(schema["properties"]["max_characters"]["minimum"], 500)
         self.assertEqual(schema["properties"]["max_characters"]["maximum"], 12_000)
         self.call("search_contracts", {"question": "Which law governs?"})
-        self.assertEqual(self.search.asked, [("Which law governs?", None, 12_000)])
+        # Since stage 7c the search is also told which collection; none given is None.
+        self.assertEqual(self.search.asked, [("Which law governs?", None, 12_000, None)])
 
     def test_a_result_comes_back_as_data_and_as_text(self):
         result = self.call("read_section", {"contract": A, "start": 0, "end": 16})

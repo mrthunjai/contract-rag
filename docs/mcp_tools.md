@@ -1,4 +1,4 @@
-# The MCP server: four tools
+# The MCP server: five tools
 
 Drafted on 16 December 2026 before any server code, then built the same day
 (`contract_search/mcp_server.py`, with the work behind the tools in
@@ -11,7 +11,9 @@ in `docs/mcp_tasks.md`.
 An MCP server is a small program that offers tools to an AI assistant. The
 assistant reads each tool's name, description and input fields, decides when to
 call one, and gets the result back as data. This server puts the contract search
-of stages 1 to 3 behind four tools, over the same 462 public contracts.
+of stages 1 to 3 behind four tools, over the same 462 public contracts. Stage 7
+(18 December 2026) added a fifth, for adding contracts of your own; see "Your own
+contracts (18 December 2026)" below.
 
 The tool format follows the MCP specification as read on 16 December 2026
 (version 2026-07-28): each tool has a
@@ -115,6 +117,7 @@ employer code.
 | `read_section` | no | yes | no |
 | `get_citation` | no | yes | no |
 | `clause_as_tracked_change` | writes one file | yes | no |
+| `add_contract` | copies one file into `my_contracts/` | yes | no |
 
 ## Errors
 
@@ -211,6 +214,49 @@ tools, as a separate result; what that showed is under each change.
   Each of the five came with a malformed input as well (a number sent as text,
   or no input at all), and the own client, which shows the short names, had
   none in either run. The model recovered on the next call every time.
+
+## Your own contracts (18 December 2026)
+
+Stage 7c. The four tools above are unchanged in what they did; three of them
+gained something, and there is a fifth.
+
+### 5. `add_contract`
+
+Adds a contract of the person's own from a file on the machine the server runs on.
+
+| Input | Type | Meaning |
+|---|---|---|
+| `path` | text, required | The file's full path. A PDF with selectable text, a `.docx` or a `.txt`. |
+| `name` | text, optional | A short name for the id. Left out: the file's name. |
+
+Returns: `contract` (the new id, `mine/<name>.txt`), `already_added`, `kind`,
+`pages` (for a PDF), `contract_characters` and `contract_opening`. Adding the
+same file again returns the id it already has, so it is marked as giving the
+same result twice. It writes into `my_contracts/` only, which git ignores. A
+scanned PDF, another kind of file, a relative path or a file that is not there
+comes back as a tool error saying why.
+
+What else changed:
+
+- **`search_contracts` takes `collection`**, `"own"` or `"benchmark"`. Left
+  out, it searches the person's own contracts once any are added, otherwise the
+  benchmark (decided 17 December). A contract given by id is searched in its own
+  collection; asking for the other one is an error. The result says which
+  collection was searched, so a search that went to the wrong one is visible.
+  Inside a collection the two steps are those of stage 3.
+- **Pages.** For a contract added from a PDF, excerpts, `read_section` and
+  `get_citation` give `pages` (first and last), and citations, including the one
+  in a tracked change, end with ", page N" or ", pages N to M".
+- **The search over your own contracts** is the chosen setup run over them alone:
+  its own keyword index and passage vectors, built again when a contract is added
+  (vectors kept in `my_contracts/vectors.npz`).
+- **The query log** never records a file name. `add_contract` calls are logged
+  with no inputs even with `--log-questions`, and any own contract's id is logged
+  as `mine/(your contract)`.
+
+Not measured: step 1 (finding the contract) over a handful of a person's own
+contracts, rather than 462, and with their wording. Stage 7d's 20 hand-marked
+questions are the first look.
 
 ## Connecting a client
 

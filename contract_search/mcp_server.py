@@ -1,4 +1,4 @@
-"""The MCP server: four tools over the contracts.
+"""The MCP server: five tools over the contracts.
 
     .venv/bin/python -m contract_search.mcp_server
 
@@ -21,7 +21,7 @@ import os
 import threading
 from collections.abc import Callable
 from pathlib import Path
-from typing import Annotated, NotRequired, TypedDict
+from typing import Annotated, Literal, NotRequired, TypedDict
 
 from mcp.server.mcpserver import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
@@ -29,6 +29,7 @@ from mcp.types import CallToolResult, ResourceLink, TextContent, ToolAnnotations
 from pydantic import Field
 
 from contract_search.answers import MIN_QUOTE
+from contract_search.own import FOLDER, PREFIX, OwnContracts
 from contract_search.query_log import QueryLog
 from contract_search.tools import (
     SEARCH_MAX,
@@ -45,16 +46,19 @@ DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
 
 # The wording the assistant reads. docs/mcp_tasks.md: fixed before the first
 # run of the tasks; a later change is logged and both results are kept. Changed
-# once since, on 17 December 2026 (docs/log.md).
+# since on 17 December 2026, and on 18 December 2026 for your own contracts
+# (docs/log.md).
 #
 # No tool is named here by its bare name. A client may show the tools under
 # longer names (Claude Code shows mcp__contract-search__read_section), and a
 # model that copies a bare name from this wording calls a tool that is not there.
 INSTRUCTIONS = (
-    "Search and quote 462 public commercial contracts (the CUAD collection of filings "
+    "Search and quote contracts in two collections: the person's own contracts, which "
+    "they add from PDF, Word or text files on this machine (ids start with \"mine/\"), "
+    "and a benchmark of 462 public commercial contracts (the CUAD collection of filings "
     "with the US Securities and Exchange Commission). A contract is named by its id, "
     "which a search returns. Places in a contract are character positions counted "
-    "from 0."
+    "from 0; for a contract added from a PDF, results also give page numbers."
 )
 
 SEARCH = (
@@ -67,7 +71,9 @@ SEARCH = (
     "agreement, so if the request could mean one of those, say so or search it by its "
     "id. The excerpts are the best-matching passages, not the whole contract: if they "
     "do not hold the answer, the contract may still have it, and this server's tool "
-    "for reading part of a contract can read further."
+    "for reading part of a contract can read further. Once the person has added "
+    "contracts of their own, the search looks only in those unless collection is "
+    "\"benchmark\"; the result says which collection was searched."
 )
 READ = (
     "Return a stretch of one contract in full, by character positions. Use it to read "
@@ -84,6 +90,13 @@ TRACK = (
     "insertion, followed by its citation, so a reader can accept or reject it in Word. "
     "Use only when asked for a Word file or a tracked change. Writes one file on this "
     "machine and returns its path."
+)
+ADD = (
+    "Add a contract of the person's own from a file on this machine: a PDF with "
+    "selectable text, a Word file (.docx) or a plain-text file (.txt). Use only when the "
+    "person asks to add or search a file of theirs. A scanned PDF (pictures of pages) is "
+    "refused with the reason. Returns the contract's new id; searches then look in the "
+    "person's own contracts. Adding the same file again returns the id it already has."
 )
 
 ContractId = Annotated[
@@ -104,10 +117,17 @@ End = Annotated[
 ]
 
 
+Pages = Annotated[
+    list[int],
+    Field(description="First and last page of the stretch; only for a contract added from a PDF."),
+]
+
+
 class Excerpt(TypedDict):
     start: int
     end: int
     text: str
+    pages: NotRequired[Pages]
 
 
 class OtherContract(TypedDict):
@@ -116,6 +136,9 @@ class OtherContract(TypedDict):
 
 
 class SearchResult(TypedDict):
+    collection: Annotated[
+        str, Field(description='Which collection was searched: "own" or "benchmark".')
+    ]
     contract: Annotated[str, Field(description="The id of the contract that was searched.")]
     contract_opening: Annotated[str, Field(description="The contract's first words.")]
     contract_characters: Annotated[int, Field(description="The contract's length.")]
@@ -138,6 +161,7 @@ class Section(TypedDict):
     end: Annotated[int, Field(description="Cut back to the contract's length if it ran past.")]
     text: str
     contract_characters: int
+    pages: NotRequired[Pages]
 
 
 class Citation(TypedDict):
@@ -147,6 +171,16 @@ class Citation(TypedDict):
     end: NotRequired[int]
     text: NotRequired[Annotated[str, Field(description="The words exactly as the contract has them.")]]
     citation: NotRequired[str]
+    pages: NotRequired[Pages]
+
+
+class AddedContract(TypedDict):
+    contract: Annotated[str, Field(description='The new id, starting "mine/".')]
+    already_added: Annotated[bool, Field(description="True if this file had been added before.")]
+    kind: Annotated[str, Field(description='"pdf", "docx" or "txt".')]
+    pages: Annotated[int | None, Field(description="Pages in a PDF; null for Word and text files.")]
+    contract_characters: int
+    contract_opening: Annotated[str, Field(description="The contract's first words.")]
 
 
 class TrackedChange(TypedDict):
@@ -169,6 +203,16 @@ def _reported(tool: Callable) -> Callable:
     return run
 
 
+def _private(tool: str, inputs: dict) -> dict:
+    """The inputs as the query log may keep them: never a file name or an own contract's id."""
+    if tool == "add_contract":
+        return {}
+    return {
+        key: f"{PREFIX}(your contract)" if isinstance(value, str) and value.startswith(PREFIX) else value
+        for key, value in inputs.items()
+    }
+
+
 def build(
     library: Library, get_search: Callable[[], Search], log: QueryLog | None = None
 ) -> MCPServer:
@@ -178,6 +222,11 @@ def build(
     nothing is written.
     """
     log = log or QueryLog(None)
+
+    def around(tool: str, inputs: dict, call: Callable[[], dict]) -> dict:
+        """Note the call in the log, with anything that could name a file of the person's taken out."""
+        return log.around(tool, _private(tool, inputs), call)
+
     server = MCPServer(NAME, instructions=INSTRUCTIONS, log_level="WARNING")
     reads = ToolAnnotations(
         read_only_hint=True, destructive_hint=False, idempotent_hint=True, open_world_hint=False
@@ -213,19 +262,32 @@ def build(
                 description="How many characters of contract text to return.",
             ),
         ] = SEARCH_MAX,
+        collection: Annotated[
+            Literal["own", "benchmark"] | None,
+            Field(
+                description='Where to look: "own" for the person\'s own contracts, '
+                '"benchmark" for the 462 public ones. Left out: their own if any have '
+                "been added, otherwise the benchmark."
+            ),
+        ] = None,
     ) -> SearchResult:
-        inputs = {"question": question, "contract": contract, "max_characters": max_characters}
-        return log.around(
+        inputs = {
+            "question": question,
+            "contract": contract,
+            "max_characters": max_characters,
+            "collection": collection,
+        }
+        return around(
             "search_contracts",
             inputs,
-            lambda: get_search().search(question, contract, max_characters),
+            lambda: get_search().search(question, contract, max_characters, collection=collection),
         )
 
     @server.tool(title="Read part of a contract", description=READ, annotations=reads)
     @_reported
     def read_section(contract: ContractId, start: Start, end: End) -> Section:
         inputs = {"contract": contract, "start": start, "end": end}
-        return log.around(
+        return around(
             "read_section", inputs, lambda: library.read_section(contract, start, end)
         )
 
@@ -242,7 +304,7 @@ def build(
         ],
     ) -> Citation:
         inputs = {"contract": contract, "quote": quote}
-        return log.around("get_citation", inputs, lambda: library.get_citation(contract, quote))
+        return around("get_citation", inputs, lambda: library.get_citation(contract, quote))
 
     @server.tool(title="Clause as a Word tracked change", description=TRACK, annotations=writes)
     @_reported
@@ -250,7 +312,7 @@ def build(
         contract: ContractId, start: Start, end: End
     ) -> Annotated[CallToolResult, TrackedChange]:
         inputs = {"contract": contract, "start": start, "end": end}
-        made = log.around(
+        made = around(
             "clause_as_tracked_change",
             inputs,
             lambda: library.clause_as_tracked_change(contract, start, end),
@@ -267,6 +329,26 @@ def build(
                 ),
             ],
             structured_content=made,
+        )
+
+    @server.tool(title="Add a contract of your own", description=ADD, annotations=writes)
+    @_reported
+    def add_contract(
+        path: Annotated[
+            str,
+            Field(
+                min_length=1,
+                description="The full path of the file on this machine, for example "
+                '"/Users/me/Documents/Supply Agreement.pdf".',
+            ),
+        ],
+        name: Annotated[
+            str | None,
+            Field(description="A short name for the contract's id. Left out: the file's name."),
+        ] = None,
+    ) -> AddedContract:
+        return around(
+            "add_contract", {"path": path, "name": name}, lambda: library.add_contract(path, name)
         )
 
     return server
@@ -291,6 +373,12 @@ def main() -> None:
     parser.add_argument("--data", type=Path, default=ROOT / "data")
     parser.add_argument("--out", type=Path, default=ROOT / "out" / "tracked_changes")
     parser.add_argument(
+        "--contracts-folder",
+        type=Path,
+        default=ROOT / FOLDER,
+        help="where your own contracts are kept (git ignores my_contracts/)",
+    )
+    parser.add_argument(
         "--log",
         type=Path,
         default=ROOT / "out" / "query_log.jsonl",
@@ -313,7 +401,7 @@ def main() -> None:
     from contract_search.tools import load_search
 
     contracts = contracts_in(load_questions(args.data / "benchmarks" / "cuad.json"))
-    library = Library(args.data / "corpus", contracts, args.out)
+    library = Library(args.data / "corpus", contracts, args.out, OwnContracts(args.contracts_folder))
     from contract_search.prepare import missing
 
     if lacking := missing(ROOT):

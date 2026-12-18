@@ -2095,3 +2095,44 @@ small amounts. The run finished at 09:28, before the laptop shut down.
 
 **Next.** Stage 7c: the `add_contract` tool, a separate collection for your own
 contracts searched first, page numbers in citations.
+
+## 2026-12-18: stage 7c, your own contracts in the server
+
+Built as decided on 17 December. What was settled while building it:
+
+- **Ids.** An added contract's id is `mine/<name>.txt`, from the file's name or
+  a name given, with letters other than letters, digits, `.`, `_` and `-`
+  replaced by `_` (accented letters are kept). A second, different file with the
+  same name gets `-2`. The same file again (same bytes) returns its first id.
+- **Kept in `my_contracts/`**: `contracts.json`, a copy of each file, its text,
+  and the passage vectors. Files are written whole or not at all. Git ignores
+  the folder; a test checks that `git check-ignore` covers it and that nothing
+  in it is tracked.
+- **Search.** The same chosen setup over the own contracts alone, rebuilt when
+  the list changes. Default collection: yours once any are added; `collection`
+  chooses; an id decides its own collection. Every result names the collection.
+- **Pages** from PDFs on excerpts, sections, citations and tracked changes.
+- **Query log.** `add_contract` is logged without inputs, own ids as
+  `mine/(your contract)`, even with `--log-questions`.
+- **Removing** is on the command line only (`--remove`); the assistant can add
+  but not delete.
+
+Changed test assertions, and why the old ones no longer held: the server now
+lists five tools, not four; `add_contract` is marked as changing something; the
+fake search records the collection it was given; the command-line search prints
+the collection on its first line.
+
+**Check through a real client (local).** The real server over stdio with the
+real models, its contracts folder and log in a scratch folder. One public CUAD
+PDF (Bravatek reseller agreement) added as an own contract: 8 pages, 15,585
+characters. Adding it again returned the same id; a `.xlsx` was refused with
+the reason. "Which law governs this agreement?" with nothing else searched the
+own collection, and one of five excerpts (characters 12,849 to 13,320, page 5)
+holds "governed by and construed under the laws of the Commonwealth of
+Virginia". A citation and a tracked change ended with ", page 2". The same
+question with `collection` "benchmark" searched the clean CUAD text, with no
+pages. The log's seven lines held no file name or folder. First search after
+start: 13.6 s (models loading); the next: 0.8 s.
+
+Not checked yet: an assistant (Claude Code) adding a file on its own (7e), and
+the search on contracts nobody labelled (7d).

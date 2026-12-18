@@ -11,6 +11,7 @@ from contract_search.search import KeepsTheOrder, shown
 class Shown(unittest.TestCase):
     def test_a_result_is_printed_with_its_contract_the_next_best_and_each_excerpts_place(self):
         result = {
+            "collection": "benchmark",
             "contract": "cuad/a.txt",
             "contract_opening": "Licence Agreement between Açaí Foods and Beta Bank",
             "contract_characters": 5_000,
@@ -18,7 +19,9 @@ class Shown(unittest.TestCase):
             "excerpts": [{"start": 1_200, "end": 1_240, "text": "governed by   the laws\nof São Paulo."}],
         }
         lines = shown(result)
-        self.assertEqual(lines[0], "Contract: cuad/a.txt")
+        # Since stage 7c the first line says which collection was searched.
+        self.assertEqual(lines[0], "Collection: the benchmark")
+        self.assertEqual(lines[1], "Contract: cuad/a.txt")
         self.assertIn("Next best: cuad/b.txt", lines)
         self.assertIn("1 excerpts, 40 of the contract's 5,000 characters:", lines)
         self.assertIn("[characters 1,200 to 1,240]", lines)

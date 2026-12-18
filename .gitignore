@@ -10,3 +10,5 @@ __pycache__/
 /cache/
 # Word files the server writes.
 /out/
+# Your own contracts (contract_search/own.py): never committed.
+/my_contracts/
