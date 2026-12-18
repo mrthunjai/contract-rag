@@ -2350,3 +2350,28 @@ touches only the long contracts. At 5,000 characters Reranked reaches 73.5%.
 Reranking now adds 665 ms a question (median), from about 600 ms. So the fixes
 cost nothing measurable on CUAD and raised ContractNLI from 26.7% to 54.6%.
 The blind score stays 63.9%.
+
+## 2026-12-18: real-client check after the fixes
+
+The stage 7c check again (real server over stdio, real models, scratch contracts
+folder and log), plus two checks for the fixes. All as before: five tools; the
+public Bravatek PDF added as `mine/Bravatek_Reseller_Agreement.txt` (8 pages,
+15,585 characters), the same id when added again, a `.xlsx` refused with the
+reason; "Which law governs this agreement?" searched the own collection and the
+passage at characters 12,849 to 13,320 (page 5) holds "governed by and
+construed under the laws of the Commonwealth of Virginia"; the citation and
+tracked change ended with ", page 2"; a benchmark search had no pages. The log's
+13 lines held no file name, folder, `.pdf` or `prices`.
+
+- **Fix 1.** A question in merger wording ("What is the Type of Consideration
+  in the merger, and the exchange ratio for shares of common stock of the
+  Target?") with "reseller agreement between i3 and Bravatek" named went to the
+  Bravatek reseller agreement. The same question with nothing named went to
+  another contract (a strategic alliance agreement), so the name decided it.
+- **Fix 2.** The depth is not visible to a client, so the reranking time stands
+  in: a search inside CUAD's longest contract (338,211 characters) took 2.20 s
+  and 2.15 s; inside the 15,871-character Bravatek agreement 0.82 s and 0.80 s.
+  About 1.4 s more, as reading 100 passages instead of 25 should cost.
+
+First search after start: 12.1 s (models loading). Not checked: an assistant
+adding a file on its own (7e).
