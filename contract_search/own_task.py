@@ -35,6 +35,8 @@ from contract_search.mcp_server import NAME
 from contract_search.own import PREFIX
 
 OUT = Path("results/own_task.json")
+# Stage 5's own settings, kept before main() points the runner at server_config.
+STAGE_5_CONFIG = runner.server_config
 LIMIT_USD = 1.0
 REQUEST = (
     "I've put a contract at {path}. Please add it to my contracts, then tell me "
@@ -45,7 +47,7 @@ REQUEST = (
 
 def server_config(folder: Path) -> dict:
     """Stage 5's server, with its contracts, log and Word files in `folder`."""
-    config = runner.server_config()
+    config = STAGE_5_CONFIG()
     config["mcpServers"][NAME]["args"] += [
         "--contracts-folder", str(folder / "my_contracts"),
         "--log", str(folder / "log.jsonl"),

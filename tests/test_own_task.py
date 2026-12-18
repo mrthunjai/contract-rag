@@ -3,9 +3,9 @@
 import unittest
 
 try:
-    from contract_search.own_task import checks
+    from contract_search.own_task import checks, server_config
 except ImportError:  # the server needs mcp, which a bare Python lacks
-    checks = None
+    checks = server_config = None
 
 PATH = "/somewhere/Acordo de Licença.pdf"
 ADD = {
@@ -53,3 +53,21 @@ class PassRules(unittest.TestCase):
         self.assertFalse(got["says sixty days"])
         self.assertFalse(got["cost under $1"])
         self.assertFalse(checks(record([ADD, SEARCH], cost=0.0), PATH)["cost under $1"])
+
+    def test_the_server_keeps_everything_in_the_given_folder(self):
+        from pathlib import Path
+
+        from contract_search import mcp_claude_code as runner
+
+        folder = Path("/somewhere/empty")
+        original = runner.server_config
+        runner.server_config = lambda: server_config(folder)  # as main() does
+        try:
+            config = runner.server_config()
+        finally:
+            runner.server_config = original
+        [server] = config["mcpServers"].values()
+        args = server["args"]
+        self.assertEqual(args[args.index("--contracts-folder") + 1], str(folder / "my_contracts"))
+        self.assertEqual(args[args.index("--log") + 1], str(folder / "log.jsonl"))
+        self.assertEqual(args[args.index("--out") + 1], str(folder / "out"))
