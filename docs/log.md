@@ -2182,3 +2182,48 @@ Code changes before the run, none of them tuned on these sets:
 What this does not test: PDFs (these sets are plain text), contracts newer than
 the models, and questions in a person's own words (every question follows the
 benchmark's template, which names the parties).
+
+## 2026-12-18: the two untuned sets, run once
+
+`.venv/bin/python -m contract_search.final_run --subset contractnli --split all`
+at `1029d57` (about 10 minutes) and `--subset maud --split all` at `992a2f4`
+(about 30 minutes, 6 of them turning MAUD's 52.7 M characters into vectors).
+`992a2f4` only adds the ContractNLI result file, which had to be committed
+before the second run would start. Results: `results/test_run_contractnli.json`
+and `results/test_run_maud.json`. Recall at 2,000 characters, with 95% ranges
+from redrawing contracts; the CUAD test contracts for comparison:
+
+| Method | CUAD test | ContractNLI (NDAs) | MAUD (mergers) |
+|---|---|---|---|
+| Keyword | 32.8% | 21.8% [16.4, 27.5] | 12.1% [11.0, 13.3] |
+| Embedding | 51.0% | 21.9% [16.8, 27.5] | 15.7% [14.3, 17.1] |
+| Combined | 51.5% | 22.8% [17.3, 28.5] | 24.5% [23.5, 25.5] |
+| **Reranked (chosen)** | **63.9%** | **26.7% [20.5, 33.1]** | **28.0% [26.8, 29.1]** |
+
+Reranking beat Combined on both sets by more than chance (ContractNLI +3.9
+[+2.3, +5.7], MAUD +3.4 [+2.7, +4.2]); on MAUD each step beat the one before.
+At 5,000 characters Reranked reaches 32.2% (ContractNLI) and 34.4% (MAUD). Time
+per question: search 15 ms (ContractNLI) and 72 ms (MAUD); reranking adds about
+0.6 s on both.
+
+**The chosen setup does not carry over from CUAD.** It loses more than half its
+recall on both sets, for different reasons, found after the runs with the
+committed results and keyword search only:
+
+- **ContractNLI: step 1.** Keyword search picks the right NDA for 36.1% of
+  questions; those score 73.9% (higher than CUAD), the rest score 0. The
+  questions are long and use the wording every NDA shares, which outweighs the
+  party name. For the 635 questions whose party name appears in the contract,
+  searching with the title alone would pick the right contract 94.5% of the
+  time instead of 40.0%. For the other 342 it cannot help much (34.5% instead of
+  28.9%): in 34 of the 95 NDAs the name in the title is not in the text at all
+  (templates with blank parties; the benchmark named them from the file name).
+- **MAUD: step 2.** Step 1 is right for 99.5% of questions; the loss is inside
+  the contract. Merger agreements average about 350,000 characters, six times a
+  CUAD contract, the questions are short labels ("What is the Type of
+  Consideration"), and the median question has 918 marked characters to find
+  with a 2,000-character budget.
+
+These numbers stand as the test results. Finding the contract by its title
+alone is a lead, not a result: it would have to be chosen on CUAD's tuning
+contracts, and these two sets could not then be scored again as unseen.
