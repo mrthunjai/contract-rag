@@ -2375,3 +2375,23 @@ tracked change ended with ", page 2"; a benchmark search had no pages. The log's
 
 First search after start: 12.1 s (models loading). Not checked: an assistant
 adding a file on its own (7e).
+
+## 2026-12-18: stage 7e, an assistant adds a contract on its own (decided before running)
+
+One paid request to Claude Code, on the personal Console organization
+(`6ea629a1`), approved by the person, limit $1. Same switches as stage 5
+(Claude Sonnet 5.5, effort medium, only this project's server, no Claude Code
+tools, no instruction files or memory). The server keeps its contracts, log and
+Word files in a new empty folder, so `my_contracts/` is never touched. The file
+is the public Bravatek reseller agreement PDF from CUAD.
+
+The request, as a person would word it: "I've put a contract at <path>. Please
+add it to my contracts, then tell me which state's law governs it and how much
+notice either side has to give to end it without cause. Quote the lines you rely
+on."
+
+It passes only if all five hold: `add_contract` is called with that path and
+succeeds; `search_contracts` then searches the own collection in that contract;
+the reply names Virginia; the reply gives sixty days; the cost is under $1.
+`contract_search/own_task.py` runs it once into `results/own_task.json`; its
+pass rules are tested on made-up records (`tests/test_own_task.py`).
