@@ -2277,3 +2277,13 @@ their logged numbers. One test was changed and why: the made-up embedding model
 in `test_final_run` needed a vector for the title, because step 1 now searches
 with it; it points at the wrong contract, as the whole question's did, so every
 assertion still checks what it checked.
+
+## 2026-12-18: re-measuring the two sets with the fixes (decided before running)
+
+The person chose not to fetch new NDAs: the two sets are scored again with
+both fixes, once each, at this commit, into
+`results/test_run_<set>_remeasured.json`. This is not a blind test: the fixes
+were thought of after reading these sets' results. What keeps it fair: one idea
+was tried per problem, and both settings were chosen on CUAD's tuning contracts,
+not on these sets' scores. Nothing else changes; the first results stay as they
+are.

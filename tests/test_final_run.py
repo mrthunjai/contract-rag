@@ -93,6 +93,12 @@ class RunOnce(unittest.TestCase):
         self.assertNotEqual(maud, result_path("contractnli", "all"))
         self.assertIn(str(maud), refusal(True, "", maud))
 
+    def test_a_remeasure_has_its_own_result_and_leaves_the_first_alone(self):
+        again = result_path("maud", "all", remeasured=True)
+        self.assertEqual(again, Path("results/test_run_maud_remeasured.json"))
+        self.assertNotEqual(again, result_path("maud", "all"))
+        self.assertIn(str(again), refusal(True, "", again))
+
 
 @unittest.skipIf(np is None, "numpy is not installed")
 class FourMethods(unittest.TestCase):

@@ -29,6 +29,11 @@ anything, so every one of their questions is a test question:
 
 These follow the same run-once rules and write results/test_run_<subset>.json.
 Step 1 picks among the contracts of that set only, as the benchmark does.
+
+After those results were read, two fixes were chosen on the CUAD tuning
+contracts. `--remeasured` scores a set again with them, once, into
+results/test_run_<subset>_remeasured.json. It is labelled as re-measured, not
+blind: the fixes were thought of after looking at these sets.
 """
 
 from __future__ import annotations
@@ -69,13 +74,14 @@ Depth = int | Callable[[int], int]
 ScorePairs = Callable[[Sequence[tuple[str, str]]], list[float]]
 
 
-def result_path(subset: str, split: str) -> Path:
+def result_path(subset: str, split: str, remeasured: bool = False) -> Path:
     """Where a run's result is written."""
     if split == "tuning":
         return REHEARSAL_RESULT
     if split == "test":
         return TEST_RESULT
-    return Path("results") / f"test_run_{subset}.json"
+    after = "_remeasured" if remeasured else ""
+    return Path("results") / f"test_run_{subset}{after}.json"
 
 
 def wrong_split(subset: str, split: str) -> str | None:
@@ -196,12 +202,19 @@ def main() -> None:
     parser.add_argument("--split", choices=("tuning", "test", "all"), required=True)
     parser.add_argument("--data", type=Path, default=Path("data"))
     parser.add_argument("--subset", default=TUNED_ON)
+    parser.add_argument(
+        "--remeasured",
+        action="store_true",
+        help="score an untuned set again after the fixes (labelled, not blind)",
+    )
     args = parser.parse_args()
+    if args.remeasured and args.split != "all":
+        raise SystemExit("--remeasured is for the untuned sets: use it with --split all.")
 
     mismatch = wrong_split(args.subset, args.split)
     if mismatch:
         raise SystemExit(mismatch)
-    target = result_path(args.subset, args.split)
+    target = result_path(args.subset, args.split, args.remeasured)
     if args.split != "tuning":
         reason = refusal(target.exists(), _git("status", "--porcelain"), target)
         if reason:
@@ -273,6 +286,7 @@ def main() -> None:
     names = list(METHODS)
     result = {
         "subset": args.subset,
+        "remeasured": args.remeasured,
         "split": args.split,
         "run_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "commit": _git("rev-parse", "HEAD"),
@@ -314,7 +328,11 @@ def main() -> None:
     title = {
         "tuning": "tuning contracts (rehearsal)",
         "test": "TEST contracts",
-        "all": f"{args.subset} (every question is a test question)",
+        "all": (
+            f"{args.subset}, re-measured after looking at this set (not blind)"
+            if args.remeasured
+            else f"{args.subset} (every question is a test question)"
+        ),
     }[args.split]
     print(
         f"{title}: {result['questions']:,} questions about {result['contracts']:,} "
