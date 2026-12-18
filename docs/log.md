@@ -2287,3 +2287,36 @@ were thought of after reading these sets' results. What keeps it fair: one idea
 was tried per problem, and both settings were chosen on CUAD's tuning contracts,
 not on these sets' scores. Nothing else changes; the first results stay as they
 are.
+
+## 2026-12-18: the two sets re-measured with the fixes (not blind)
+
+`final_run --subset <set> --split all --remeasured`, ContractNLI at `e295405`
+(about 10 minutes) and MAUD at `91e328e` (about 70 minutes; `91e328e` only adds
+the ContractNLI result file). Results: `results/test_run_contractnli_remeasured.json`
+and `results/test_run_maud_remeasured.json`. Recall at 2,000 characters; the
+gain is paired on the same questions, with a 95% range from redrawing contracts:
+
+| Set | Method | First run | With the fixes | Gain | Questions better / worse |
+|---|---|---|---|---|---|
+| ContractNLI | Keyword | 21.8% | 47.8% | +25.9 [+20.2, +32.2] | 323 / 6 |
+| ContractNLI | Embedding | 21.9% | 36.3% | +14.4 [+8.8, +20.2] | 226 / 39 |
+| ContractNLI | Combined | 22.8% | 47.9% | +25.1 [+19.6, +30.9] | 317 / 6 |
+| ContractNLI | **Reranked** | **26.7%** | **54.6% [47.5, 61.7]** | **+28.0 [+21.6, +34.6]** | 339 / 6 |
+| MAUD | Keyword | 12.1% | 12.1% | +0.0 | 0 / 0 |
+| MAUD | Embedding | 15.7% | 24.6% | +9.0 [+7.6, +10.4] | 305 / 0 |
+| MAUD | Combined | 24.5% | 24.5% | +0.0 | 0 / 0 |
+| MAUD | **Reranked** | **28.0%** | **29.2% [28.0, 30.4]** | **+1.2 [+0.6, +2.0]** | 154 / 135 |
+
+- **ContractNLI:** all of the gain is fix 1 (the longest NDA is 33,405
+  characters, so the deeper reranking never applies). At 5,000 characters
+  Reranked reaches 66.2%.
+- **MAUD:** fix 1 helps only the Embedding row (embedding search now finds the
+  contract from its title); keyword search was already right 99.5% of the time.
+  Fix 2 adds 1.2 points, smaller than on CUAD's long tuning contracts (+2.6),
+  and costs 2.3 s of reranking a question (0.6 s before). At 5,000 characters
+  Reranked reaches 36.9%. MAUD's short, label-like questions remain the problem.
+
+Not blind: the fixes were thought of after reading these sets' first results,
+though both settings were chosen on CUAD's tuning contracts. The first results
+stand as the blind scores. The CUAD test score (63.9%) was not re-run with the
+fixes.
