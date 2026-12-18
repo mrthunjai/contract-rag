@@ -2395,3 +2395,34 @@ succeeds; `search_contracts` then searches the own collection in that contract;
 the reply names Virginia; the reply gives sixty days; the cost is under $1.
 `contract_search/own_task.py` runs it once into `results/own_task.json`; its
 pass rules are tested on made-up records (`tests/test_own_task.py`).
+
+## 2026-12-18: stage 7e result: passed, $0.035
+
+`contract_search.own_task` at `f522382`, Claude Code 2.1.352, Claude Sonnet 5.5,
+effort medium, signed in with the Console profile of organization `6ea629a1`
+(as `claude auth status` reports it). The first attempt at `2c16a05` stopped in
+this script before Claude Code started (a settings function that called itself);
+nothing reached the model, the fix was committed with a test, and the run below
+is the only one. Result: `results/own_task.json`.
+
+All five rules held. Four model turns, three tool calls, all succeeded:
+
+1. `add_contract` with the given path: `mine/Bravatek_Reseller_Agreement.txt`.
+2. `search_contracts` "Which state's law governs this agreement?" in that
+   contract, own collection, 6,000 characters.
+3. `search_contracts` "How much notice must either party give to terminate
+   without cause?", the same.
+
+The reply named Virginia and quoted the clause with its page (5), gave 60 days
+and quoted "Either Party may terminate this agreement for non-cause with a sixty
+(60) written notice" (page 1). Both quotes match the contract. Unprompted, it
+pointed out that the sentence has no unit ("sixty (60) written notice") and
+that the right sits in the opening lines while section 10 covers only
+termination for cause. Cost as Claude Code reports it: $0.0351. The server's log
+had three lines and no file name or folder; the saved record shows no local
+folder.
+
+Stage 7 is done: reading files (7a, 7b), your own collection (7c), unseen
+contract types and two fixes (7d), and an assistant using it on its own (7e).
+Not measured: questions in a person's own words across several of their own
+contracts.

@@ -1,0 +1,367 @@
+{
+  "request": "I've put a contract at <new empty folder>/Bravatek Reseller Agreement.pdf. Please add it to my contracts, then tell me which state's law governs it and how much notice either side has to give to end it without cause. Quote the lines you rely on.",
+  "client_version": "2.1.352 (Claude Code)",
+  "model": "claude-sonnet-5-5",
+  "effort": "medium",
+  "commit": "f522382fa221c452f1cfb8d178202d2e37a34361",
+  "checks": {
+    "added the file": true,
+    "searched it afterwards": true,
+    "says Virginia": true,
+    "says sixty days": true,
+    "cost under $1": true
+  },
+  "passed": true,
+  "record": {
+    "calls": [
+      {
+        "tool": "add_contract",
+        "input": {
+          "path": "<new empty folder>/Bravatek Reseller Agreement.pdf"
+        },
+        "result": {
+          "contract": "mine/Bravatek_Reseller_Agreement.txt",
+          "already_added": false,
+          "kind": "pdf",
+          "pages": 8,
+          "contract_characters": 15585,
+          "contract_opening": "EXHIBIT 10.1 RESELLER AGREEMENT THIS RESELLER AGREEMENT (this “Agreement”) is made and entered into effect the 7th day of April, 2017 (“Effective Date”), by and between i3 Integrative Creative Solutio"
+        },
+        "error": false
+      },
+      {
+        "tool": "search_contracts",
+        "input": {
+          "question": "Which state's law governs this agreement?",
+          "contract": "mine/Bravatek_Reseller_Agreement.txt",
+          "max_characters": 6000
+        },
+        "result": {
+          "collection": "own",
+          "contract": "mine/Bravatek_Reseller_Agreement.txt",
+          "contract_opening": "EXHIBIT 10.1 RESELLER AGREEMENT THIS RESELLER AGREEMENT (this “Agreement”) is made and entered into effect the 7th day of April, 2017 (“Effective Date”), by and between i3 Integrative Creative Solutio",
+          "contract_characters": 15585,
+          "other_contracts": [],
+          "excerpts": [
+            {
+              "start": 0,
+              "end": 486,
+              "text": "EXHIBIT 10.1\nRESELLER AGREEMENT\nTHIS RESELLER AGREEMENT (this “Agreement”) is made and entered into effect the 7th day of April, 2017 (“Effective Date”), by and between i3 Integrative Creative Solutions, LLC (“i3 ICS”), a Virginia limited liability company, having its offices at 6564 Loisdale Court Suite 1010B, Springfield, VA 22150 (“Reseller”) and the company set forth below (“Company”) (each, individually, a “party” and collectively, “parties”):\nCompany: Bravatek Solutions, Inc.",
+              "pages": [
+                1,
+                1
+              ]
+            },
+            {
+              "start": 981,
+              "end": 1394,
+              "text": "this agreement. Either Party may terminate this agreement for\nnon-cause with a sixty (60) written notice.\nThe parties agree as follows:\n1. Definitions.\na. “Company” shall have the meaning assigned in the preamble.\nb. “Company Products” shall have the meaning assigned in the preamble.\nc. “Effective Date” shall have the meaning assigned in the preamble.\nd. “Marks” shall have the meaning assigned in Section 7.\ne.",
+              "pages": [
+                1,
+                1
+              ]
+            },
+            {
+              "start": 3321,
+              "end": 3685,
+              "text": "In its activities under this Agreement, Reseller shall use the then-current names for the Company Products and any sales or marketing documentation or forms provided by Company.\n4. Company Obligations. Company shall provide Reseller with the support described in Exhibit B. Company shall comply with good business practices and all applicable laws and regulations.",
+              "pages": [
+                2,
+                2
+              ]
+            },
+            {
+              "start": 3686,
+              "end": 4003,
+              "text": "During the term of this Agreement, Company shall notify reseller of any changes, modifications or the discontinuation of any of the Company Products within thirty (30) days. Company shall make reasonable accommodations for any ongoing sales or existing sales.\n5. Exclusivity on Registered Referrals and Opportunities.",
+              "pages": [
+                2,
+                2
+              ]
+            },
+            {
+              "start": 4504,
+              "end": 4894,
+              "text": "er and pursuant to this Agreement, except with the prior written consent of the Reseller, and (iii) without limitation to the foregoing, the Company shall not, directly or through other parties (whether agents, representatives, intermediaries, resellers or other parties), market, promote, sell, distribute, solicit or procure orders to any existing or prospective customer of the Reseller.",
+              "pages": [
+                2,
+                2
+              ]
+            },
+            {
+              "start": 5663,
+              "end": 6063,
+              "text": "Subject to the terms of this Agreement, Company grants Reseller the right to use and display the Company trademarks, tradenames and other designations of source, and proprietary notices, slogans, designs and distinct advertising as may appear on any documentation or other material with respect to Product (“Marks”) with prior approval, that will not be unreasonable withheld.\n8. Warranty Disclaimer.",
+              "pages": [
+                3,
+                3
+              ]
+            },
+            {
+              "start": 6560,
+              "end": 7031,
+              "text": "ADDITIONALLY, THE RESELLER SHALL INDEMNIFY AND HOLD\nHARMLESS THE COMPANY FOR ANY AND ALL LOSSES SUFFERED BY THE COMPANY OR ITS AFFILIATES (WHETHER\nDIRECTLY OR IN CONNECTION WITH A CLAIM BY A THIRD PARTY) AS A RESULT OF OR IN CONNECTION WITH THE RESELLER’S ACTIVITIES.\n9. Relationship of Parties. The parties hereto expressly understand and agree that each party is an independent contractor in the performance of each and every part of this Agreement.\n10. Termination.\na.",
+              "pages": [
+                3,
+                3
+              ]
+            },
+            {
+              "start": 7032,
+              "end": 7392,
+              "text": "Unless terminated earlier as provided herein, this Agreement shall have the Term set forth above (which commences on the Effective Date).\nb. This Agreement may be terminated by Reseller for cause immediately upon the occurrence of any of the following events: (i) if the use or sale of Company Products are enjoined due to any claim of infringement of any U.S.",
+              "pages": [
+                3,
+                3
+              ]
+            },
+            {
+              "start": 7393,
+              "end": 7734,
+              "text": "patent or copyright or of any misappropriation of trade secrets; (ii) if Company ceases to do business, or otherwise terminates its business operations; or (iii) if Company breaches any provision of this Agreement and fails to fully cure such breach within fifteen (15) business days of written notice from Reseller describing the breach.\nc.",
+              "pages": [
+                3,
+                3
+              ]
+            },
+            {
+              "start": 8129,
+              "end": 8335,
+              "text": "Neither party shall incur any liability whatsoever for any damage, loss or expenses of any kind suffered or incurred by the other party arising from or incident to any termination of this Agreement, which c",
+              "pages": [
+                3,
+                3
+              ]
+            },
+            {
+              "start": 9327,
+              "end": 9765,
+              "text": "Notwithstanding the foregoing, the right to payments accruing prior to the termination or expiration shall survive termination or expiration of this Agreement.\n11. Proprietary Rights. Each party acknowledges that, in the course of performing its duties under this Agreement, it may obtain from the other party, certain business, technical or financial information, all of which is confidential and proprietary (“Proprietary Information”).",
+              "pages": [
+                4,
+                4
+              ]
+            },
+            {
+              "start": 10923,
+              "end": 11324,
+              "text": "Company shall indemnify, defend and hold Reseller and its officers, directors, employees, shareholders, agents, successors and assigns, harmless from and against any claim, demand lawsuit, cause of action or losses of any nature whatsoever, including reasonable attorneys’ fees, suffered or incurred by Reseller or any of them, arising out of, (i) any claim that the Company Products infringe any U.S.",
+              "pages": [
+                4,
+                4
+              ]
+            },
+            {
+              "start": 11519,
+              "end": 12002,
+              "text": "Additionally, Reseller shall indemnify, defend and hold Company and its officers, directors, employees, shareholders, agents, successors and assigns, harmless from and against any claim, demand lawsuit, cause of action or losses of any nature whatsoever, including reasonable attorneys’ fees, suffered or incurred by Company or any of them, arising out of, (i) any claim that the Reseller’s Activities infringe any U.S. Business law or that the Reseller’s Activities violate any U.S.",
+              "pages": [
+                4,
+                4
+              ]
+            },
+            {
+              "start": 12003,
+              "end": 12462,
+              "text": "government process, procedure or requirement or (ii) any claim for injury or other loss to any person arising from the use of Reseller’s Activities.\n4\nSource: BRAVATEK SOLUTIONS, INC., 8-K, 4/18/2017\n14. Miscellaneous. If any provision of this Agreement is held to be illegal or unenforceable, that provision shall be limited or eliminated to the minimum extent necessary so that this Agreement shall otherwise remain in full force and effect and enforceable.",
+              "pages": [
+                4,
+                5
+              ]
+            },
+            {
+              "start": 12849,
+              "end": 13320,
+              "text": "This Agreement shall be governed by and construed under the laws of the Commonwealth of Virginia without regard to the conflicts of law provisions thereof. This Agreement supersedes all prior agreements or discussions between the parties with respect to the subject matter hereof.\nRESELLER   Bravatek Solutions, Inc.\nI3 ICS, LLC\nBy: /s/ Philip A. Oakley   By: /s/ Thomas A. Cellucci\nName:Philip A. Oakley   Name:Thomas A. Cellucci\nTitle: President   Title: Chairman & CEO",
+              "pages": [
+                5,
+                5
+              ]
+            }
+          ]
+        },
+        "error": false
+      },
+      {
+        "tool": "search_contracts",
+        "input": {
+          "question": "How much notice must either party give to terminate without cause?",
+          "contract": "mine/Bravatek_Reseller_Agreement.txt",
+          "max_characters": 6000
+        },
+        "result": {
+          "collection": "own",
+          "contract": "mine/Bravatek_Reseller_Agreement.txt",
+          "contract_opening": "EXHIBIT 10.1 RESELLER AGREEMENT THIS RESELLER AGREEMENT (this “Agreement”) is made and entered into effect the 7th day of April, 2017 (“Effective Date”), by and between i3 Integrative Creative Solutio",
+          "contract_characters": 15585,
+          "other_contracts": [],
+          "excerpts": [
+            {
+              "start": 981,
+              "end": 1394,
+              "text": "this agreement. Either Party may terminate this agreement for\nnon-cause with a sixty (60) written notice.\nThe parties agree as follows:\n1. Definitions.\na. “Company” shall have the meaning assigned in the preamble.\nb. “Company Products” shall have the meaning assigned in the preamble.\nc. “Effective Date” shall have the meaning assigned in the preamble.\nd. “Marks” shall have the meaning assigned in Section 7.\ne.",
+              "pages": [
+                1,
+                1
+              ]
+            },
+            {
+              "start": 3686,
+              "end": 4003,
+              "text": "During the term of this Agreement, Company shall notify reseller of any changes, modifications or the discontinuation of any of the Company Products within thirty (30) days. Company shall make reasonable accommodations for any ongoing sales or existing sales.\n5. Exclusivity on Registered Referrals and Opportunities.",
+              "pages": [
+                2,
+                2
+              ]
+            },
+            {
+              "start": 4004,
+              "end": 4504,
+              "text": "During the Term hereof and for a period of six (6) months following the termination of this Agreement or the discontinuation of any of the Company Products, (i) the Reseller shall have the exclusive right to commission for any Registered Referrals, (ii) the Company shall not market, promote, sell, or distribute Company Products or solicit or procure orders for the Company Products, or for any product(s) or service(s) similar to the Company Products, in the Territory other than through the Resell",
+              "pages": [
+                2,
+                2
+              ]
+            },
+            {
+              "start": 6064,
+              "end": 6559,
+              "text": "RESELLER SHALL MAKE NO REPRESENTATION, GUARANTEE, OR WARRANTY CONCERNING THE COMPANY PRODUCT EXCEPT AS EXPRESSLY AUTHORIZED IN ADVANCE BY COMPANY IN WRITING. TO THE EXTENT\nTHE RESELLER HAS COMPLIED WITH THE OBLIGATIONS SET FORTH IN THIS SECTION, THE COMPANY SHALL\nINDEMNIFY AND HOLD HARMLESS THE RESELLER FOR ANY AND ALL LOSSES SUFFERED BY THE RESELLER OR ITS\nAFFILIATES (WHETHER DIRECTLY OR IN CONNECTION WITH A CLAIM BY A THIRD PARTY) AS A RESULT OF OR IN CONNECTION WITH THE COMPANY PRODUCTS.",
+              "pages": [
+                3,
+                3
+              ]
+            },
+            {
+              "start": 6560,
+              "end": 7031,
+              "text": "ADDITIONALLY, THE RESELLER SHALL INDEMNIFY AND HOLD\nHARMLESS THE COMPANY FOR ANY AND ALL LOSSES SUFFERED BY THE COMPANY OR ITS AFFILIATES (WHETHER\nDIRECTLY OR IN CONNECTION WITH A CLAIM BY A THIRD PARTY) AS A RESULT OF OR IN CONNECTION WITH THE RESELLER’S ACTIVITIES.\n9. Relationship of Parties. The parties hereto expressly understand and agree that each party is an independent contractor in the performance of each and every part of this Agreement.\n10. Termination.\na.",
+              "pages": [
+                3,
+                3
+              ]
+            },
+            {
+              "start": 7032,
+              "end": 7392,
+              "text": "Unless terminated earlier as provided herein, this Agreement shall have the Term set forth above (which commences on the Effective Date).\nb. This Agreement may be terminated by Reseller for cause immediately upon the occurrence of any of the following events: (i) if the use or sale of Company Products are enjoined due to any claim of infringement of any U.S.",
+              "pages": [
+                3,
+                3
+              ]
+            },
+            {
+              "start": 7393,
+              "end": 7734,
+              "text": "patent or copyright or of any misappropriation of trade secrets; (ii) if Company ceases to do business, or otherwise terminates its business operations; or (iii) if Company breaches any provision of this Agreement and fails to fully cure such breach within fifteen (15) business days of written notice from Reseller describing the breach.\nc.",
+              "pages": [
+                3,
+                3
+              ]
+            },
+            {
+              "start": 7735,
+              "end": 8128,
+              "text": "This Agreement may be terminated by Company for cause immediately upon the occurrence of any of the following events: (i) if Reseller ceases to do business, or otherwise terminates its business operations; or (ii) if Reseller breaches any provision of this Agreement and fails to fully cure such breach within fifteen (15) business days of written notice from Company describing the breach.\nd.",
+              "pages": [
+                3,
+                3
+              ]
+            },
+            {
+              "start": 8129,
+              "end": 8513,
+              "text": "Neither party shall incur any liability whatsoever for any damage, loss or expenses of any kind suffered or incurred by the other party arising from or incident to any termination of this Agreement, which complies with the terms of the Agreement, whether or not the terminating party is aware of any such damage, loss or expenses.\n3\nSource: BRAVATEK SOLUTIONS, INC., 8-K, 4/18/2017\ne.",
+              "pages": [
+                3,
+                4
+              ]
+            },
+            {
+              "start": 8514,
+              "end": 9014,
+              "text": "Upon termination or expiration of this Agreement, other than with respect to customers of the Reseller existing at any time prior to the termination or expiration and with respect to ongoing sales or prospective sales, Reseller (i) shall immediately discontinue any use of the name, logotype, Marks or slogans of Company, (ii) shall immediately discontinue all representations or statements from which it might be inferred that any relationship exists between the parties, (iii) will cease to promote",
+              "pages": [
+                4,
+                4
+              ]
+            },
+            {
+              "start": 9327,
+              "end": 9765,
+              "text": "Notwithstanding the foregoing, the right to payments accruing prior to the termination or expiration shall survive termination or expiration of this Agreement.\n11. Proprietary Rights. Each party acknowledges that, in the course of performing its duties under this Agreement, it may obtain from the other party, certain business, technical or financial information, all of which is confidential and proprietary (“Proprietary Information”).",
+              "pages": [
+                4,
+                4
+              ]
+            },
+            {
+              "start": 9766,
+              "end": 10264,
+              "text": "The parties shall, at all times, both during the term of this Agreement and after its termination, keep in trust and confidence all such Proprietary Information of the other party, and shall not use such Proprietary Information other than in the course of its duties as expressly provided in this Agreement; nor shall a party or its employees disclose any such Proprietary Information of the other to any person without such other party’s prior written consent. Neither party shall be bound by this",
+              "pages": [
+                4,
+                4
+              ]
+            },
+            {
+              "start": 10265,
+              "end": 10596,
+              "text": "Section with respect to information it can document has entered or later enters the public domain as a result of no act or omission of the receiving party, or is lawfully received by such party from third parties without restriction and without breach of any duty of nondisclosure by any such third party.\n12. Liability Limitation.",
+              "pages": [
+                4,
+                4
+              ]
+            },
+            {
+              "start": 12003,
+              "end": 12177,
+              "text": "government process, procedure or requirement or (ii) any claim for injury or other loss to any person arising from the use of Reseller’s Activities.\n4\nSource: BRAVATEK SOLUTI",
+              "pages": [
+                4,
+                4
+              ]
+            },
+            {
+              "start": 12463,
+              "end": 12848,
+              "text": "Except as otherwise expressly provided herein, any provision of this Agreement may be amended or waived only with the written consent of both parties. This Agreement may be executed in separate counterparts, each of which so executed and delivered (including by emailed PDF) shall constitute an original, but all such counterparts shall together constitute one and the same instrument.",
+              "pages": [
+                5,
+                5
+              ]
+            }
+          ]
+        },
+        "error": false
+      }
+    ],
+    "turns": 3,
+    "finished": true,
+    "stopped": "success",
+    "reply": "I added the contract as `mine/Bravatek_Reseller_Agreement.txt`. It's an 8-page reseller agreement dated April 7, 2017, between i3 Integrative Creative Solutions, LLC (Reseller) and Bravatek Solutions, Inc. (Company).\n\n**Governing law: Virginia.** Page 5 says:\n> \"This Agreement shall be governed by and construed under the laws of the Commonwealth of Virginia without regard to the conflicts of law provisions thereof.\"\n\n**Notice to end without cause: 60 days, written notice, available to either side.** Page 1 says:\n> \"Either Party may terminate this agreement for non-cause with a sixty (60) written notice.\"\n\nThe sentence leaves out the unit. It reads \"sixty (60) written notice\" with no \"days\" after it. Days is the likely meaning, but the wording is sloppy, so check that reading if it matters.\n\nThe without-cause right sits in the opening recitals, before the numbered sections. Section 10 (Termination) covers only termination for cause, which needs a 15-business-day cure period after written notice. Section 10 doesn't mention the 60-day right, so the two parts of the contract don't line up.",
+    "model_reported": "claude-sonnet-5-5",
+    "sign_in": "none",
+    "tools_offered": [
+      "mcp__contract-search__add_contract",
+      "mcp__contract-search__clause_as_tracked_change",
+      "mcp__contract-search__get_citation",
+      "mcp__contract-search__read_section",
+      "mcp__contract-search__search_contracts"
+    ],
+    "servers": [
+      {
+        "name": "contract-search",
+        "status": "connected",
+        "source": "dynamic"
+      }
+    ],
+    "turns_reported": 4,
+    "cost": 0.03508940000000001,
+    "models_used": [
+      "claude-sonnet-5-5"
+    ]
+  },
+  "log_lines": 3,
+  "log_holds_file_name": false
+}
