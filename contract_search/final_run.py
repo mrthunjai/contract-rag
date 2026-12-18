@@ -33,7 +33,9 @@ Step 1 picks among the contracts of that set only, as the benchmark does.
 After those results were read, two fixes were chosen on the CUAD tuning
 contracts. `--remeasured` scores a set again with them, once, into
 results/test_run_<subset>_remeasured.json. It is labelled as re-measured, not
-blind: the fixes were thought of after looking at these sets.
+blind: the fixes were thought of after looking at these sets. The CUAD test
+contracts can be re-measured the same way (`--split test --remeasured`, into
+results/test_run_remeasured.json); their first score stays the blind one.
 """
 
 from __future__ import annotations
@@ -78,9 +80,9 @@ def result_path(subset: str, split: str, remeasured: bool = False) -> Path:
     """Where a run's result is written."""
     if split == "tuning":
         return REHEARSAL_RESULT
-    if split == "test":
-        return TEST_RESULT
     after = "_remeasured" if remeasured else ""
+    if split == "test":
+        return TEST_RESULT.with_name(f"test_run{after}.json")
     return Path("results") / f"test_run_{subset}{after}.json"
 
 
@@ -208,8 +210,8 @@ def main() -> None:
         help="score an untuned set again after the fixes (labelled, not blind)",
     )
     args = parser.parse_args()
-    if args.remeasured and args.split != "all":
-        raise SystemExit("--remeasured is for the untuned sets: use it with --split all.")
+    if args.remeasured and args.split == "tuning":
+        raise SystemExit("--remeasured is for test scores: use --split test or --split all.")
 
     mismatch = wrong_split(args.subset, args.split)
     if mismatch:
@@ -327,7 +329,11 @@ def main() -> None:
 
     title = {
         "tuning": "tuning contracts (rehearsal)",
-        "test": "TEST contracts",
+        "test": (
+            "TEST contracts, re-measured with the fixes (second look)"
+            if args.remeasured
+            else "TEST contracts"
+        ),
         "all": (
             f"{args.subset}, re-measured after looking at this set (not blind)"
             if args.remeasured

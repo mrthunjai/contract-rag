@@ -2320,3 +2320,13 @@ Not blind: the fixes were thought of after reading these sets' first results,
 though both settings were chosen on CUAD's tuning contracts. The first results
 stand as the blind scores. The CUAD test score (63.9%) was not re-run with the
 fixes.
+
+## 2026-12-18: re-measuring the CUAD test contracts with the fixes (decided before running)
+
+On the person's request, the 1,224 CUAD test questions are scored again with
+both fixes, once, at this commit, into `results/test_run_remeasured.json`
+(`final_run --split test --remeasured`). The first test score (63.9%,
+`results/test_run.json`) stays the blind one. This is a second look at the
+test contracts: the fixes were chosen on the tuning contracts and nothing was
+changed after seeing test results, but from here on the test contracts are no
+longer untouched.

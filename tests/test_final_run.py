@@ -98,6 +98,9 @@ class RunOnce(unittest.TestCase):
         self.assertEqual(again, Path("results/test_run_maud_remeasured.json"))
         self.assertNotEqual(again, result_path("maud", "all"))
         self.assertIn(str(again), refusal(True, "", again))
+        cuad_again = result_path("cuad", "test", remeasured=True)
+        self.assertEqual(cuad_again, Path("results/test_run_remeasured.json"))
+        self.assertEqual(result_path("cuad", "test"), Path("results/test_run.json"))
 
 
 @unittest.skipIf(np is None, "numpy is not installed")
