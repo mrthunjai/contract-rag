@@ -2068,3 +2068,30 @@ the process, so the result is unaffected.
 
 **Next.** Run once on the 139 test contracts with paragraphs rebuilt, then the
 `add_contract` tool (stage 7c).
+
+## 2026-12-18: PDF reading on the test contracts (run once)
+
+The reader as kept on 18 Dec (paragraphs rebuilt), run once on the 139 test
+contracts and their 1,224 questions, with the chosen search. Saved in
+`results/pdf_loss_test.json`; the script refuses a second test run. Nothing was
+changed after seeing it.
+
+- All 139 PDFs read; none refused as scans.
+- Marked answer text still there in the PDF text: 98.0% [97.7, 98.3]
+  (tuning: 98.4%). 56.9% of questions keep all of it, none keep none.
+
+| Method | Clean text (test run, `results/test_run.json`) | PDF text |
+|---|---|---|
+| Keyword | 32.8% | 32.0% [28.9, 34.9] |
+| Embedding | 51.0% | 50.5% [47.2, 54.1] |
+| Combined | 51.5% | 50.7% [47.3, 54.1] |
+| Reranked (chosen) | 63.9% | 61.1% [57.8, 64.5] |
+
+Clean minus PDF for the chosen setup, paired by question: +2.8 points
+[+1.5, +4.2] (tuning: +2.3). So a contract given as a PDF is searched almost as
+well as clean text: about 3 points lower, close to what the tuning contracts
+predicted. 486 questions came out lower on PDF text and 113 higher, mostly by
+small amounts. The run finished at 09:28, before the laptop shut down.
+
+**Next.** Stage 7c: the `add_contract` tool, a separate collection for your own
+contracts searched first, page numbers in citations.
