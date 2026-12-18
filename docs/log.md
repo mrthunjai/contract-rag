@@ -2330,3 +2330,23 @@ both fixes, once, at this commit, into `results/test_run_remeasured.json`
 test contracts: the fixes were chosen on the tuning contracts and nothing was
 changed after seeing test results, but from here on the test contracts are no
 longer untouched.
+
+## 2026-12-18: the CUAD test contracts re-measured with the fixes (second look)
+
+`final_run --split test --remeasured` at `fd4589b`, about 20 minutes. Result:
+`results/test_run_remeasured.json`. Recall at 2,000 characters on the same
+1,224 questions, paired gain with a 95% range from redrawing contracts:
+
+| Method | Blind test | With the fixes | Gain | Questions better / worse |
+|---|---|---|---|---|
+| Keyword | 32.8% | 32.6% | -0.2 [-0.8, +0.0] | 0 / 3 |
+| Embedding | 51.0% | 51.5% | +0.5 [-0.0, +1.2] | 8 / 1 |
+| Combined | 51.5% | 51.3% | -0.2 [-0.8, +0.0] | 0 / 4 |
+| **Reranked** | **63.9%** | **64.8% [61.3, 68.1]** | **+0.9 [-0.1, +2.0]** | 42 / 29 |
+
+No difference shown on CUAD, as the tuning contracts predicted: finding by the
+title picks the same contract almost every time, and the deeper reranking
+touches only the long contracts. At 5,000 characters Reranked reaches 73.5%.
+Reranking now adds 665 ms a question (median), from about 600 ms. So the fixes
+cost nothing measurable on CUAD and raised ContractNLI from 26.7% to 54.6%.
+The blind score stays 63.9%.
